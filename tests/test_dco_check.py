@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Tests for .github/scripts/dco_check.py (story P0-05). Builds throwaway git repos."""
 import importlib.util
 import os
