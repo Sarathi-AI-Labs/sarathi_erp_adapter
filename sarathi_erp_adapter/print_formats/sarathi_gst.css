@@ -10,7 +10,7 @@
 .sarathi-gst .sg-items th, .sarathi-gst .sg-items td { border: 1px solid #999; }
 .sarathi-gst .sg-items thead { display: table-header-group; }
 .sarathi-gst .sg-items tr { page-break-inside: avoid; }
-.sarathi-gst .sg-num { text-align: right; }
+.sarathi-gst .sg-num { text-align: right; white-space: nowrap; }
 .sarathi-gst .sg-totals { width: 50%; margin-left: 50%; }
 .sarathi-gst .sg-totals td { border-bottom: 1px solid #ddd; }
 .sarathi-gst .sg-words { margin: 6px 0 16px 0; }
