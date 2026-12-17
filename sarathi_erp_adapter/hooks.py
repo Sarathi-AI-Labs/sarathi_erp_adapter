@@ -45,5 +45,7 @@ extend_doctype_class = {
 
 # Fixtures
 # --------
-# Only explicit names that start with "Sarathi", for example:
-# fixtures = [{"dt": "Workflow", "filters": [["name", "like", "Sarathi%"]]}]
+# Only explicit names that start with "Sarathi": the lists are in fixture_names.py, and `build` refuses anything else.
+from sarathi_erp_adapter.fixture_names import FIXTURE_NAMES, build  # noqa: E402
+
+fixtures = build(FIXTURE_NAMES)
