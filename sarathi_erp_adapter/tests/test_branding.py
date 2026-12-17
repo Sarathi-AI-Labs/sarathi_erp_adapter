@@ -73,3 +73,12 @@ class TestBranding(IntegrationTestCase):
 		frappe.db.set_single_value(WEBSITE, "app_name", "Something Else")
 		install.after_migrate()
 		self.assertEqual(website("app_name"), "Sarathi ERP")
+
+	def test_branding_can_be_applied_before_the_setup_wizard_has_filled_in_the_mandatory_settings(self):
+		"""`bench new-site --install-app` runs after_install on a site whose System Settings has no language or time zone yet."""
+		from sarathi_erp_adapter import branding
+
+		frappe.db.set_single_value("System Settings", {"language": "", "time_zone": "", "app_name": "Frappe"})
+		branding.apply()
+		self.assertEqual(frappe.db.get_single_value("System Settings", "app_name"), "Sarathi ERP")
+		self.assertFalse(frappe.db.get_single_value("System Settings", "language"))
