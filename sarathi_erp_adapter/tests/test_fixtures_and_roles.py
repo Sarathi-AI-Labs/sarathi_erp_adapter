@@ -72,6 +72,8 @@ class TestScopedFixtures(IntegrationTestCase):
 		listed = fixture_names.build({"Print Format": ["Sarathi Test Format"]})
 		fixtures_dir = Path(frappe.get_app_path(APP, "fixtures"))
 		existed = fixtures_dir.exists()
+		# export_fixtures writes into the app's own folder, which holds the shipped fixtures: keep every file as it was.
+		saved = {f: f.read_bytes() for f in fixtures_dir.iterdir()} if existed else {}
 		real = frappe.get_hooks
 
 		def fake(hook=None, *args, **kwargs):
@@ -85,7 +87,12 @@ class TestScopedFixtures(IntegrationTestCase):
 			if not existed:
 				shutil.rmtree(fixtures_dir, ignore_errors=True)
 			else:
-				(fixtures_dir / "print_format.json").unlink(missing_ok=True)
+				for f in fixtures_dir.iterdir():
+					if f not in saved:
+						f.unlink()
+				for f, content in saved.items():
+					f.write_bytes(content)
+		self.assertEqual({f: f.read_bytes() for f in fixtures_dir.iterdir()} if existed else {}, saved)
 		self.assertEqual([d["name"] for d in exported], ["Sarathi Test Format"])
 
 

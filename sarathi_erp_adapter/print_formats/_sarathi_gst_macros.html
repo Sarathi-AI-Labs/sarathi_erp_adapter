@@ -1,0 +1,101 @@
+{#- SPDX-License-Identifier: GPL-3.0-only -#}
+{#- Shared parts of the Sarathi GST print formats (story P1-14). Tables and blocks only: no script, no CSS grid, so
+    PlutoPrint can render them. Amounts print as absolute values, so a credit note (a return) never shows a minus. -#}
+{%- macro money(value) -%}{{ frappe.utils.fmt_money((value or 0)|abs, currency=doc.currency) }}{%- endmacro -%}
+{%- macro pct(value) -%}{{ frappe.utils.flt(value, 2) }}%{%- endmacro -%}
+{#- India Compliance's address template already prints the GSTIN in the address block: print it only when it does not. -#}
+{%- macro gstin_line(gstin, address) -%}
+{%- if not gstin %}<div>GSTIN: Unregistered</div>
+{%- elif gstin not in (address or "") %}<div>GSTIN: {{ gstin }}</div>
+{%- endif -%}
+{%- endmacro -%}
+{%- macro parties(doc) -%}
+<table class="sg-parties">
+	<tr>
+		<td class="sg-half">
+			<div class="sg-label">Supplier</div>
+			<div class="sg-strong">{{ doc.company }}</div>
+			<div>{{ doc.company_address_display or "" }}</div>
+			{{ gstin_line(doc.company_gstin, doc.company_address_display) }}
+		</td>
+		<td class="sg-half">
+			<div class="sg-label">Recipient</div>
+			<div class="sg-strong">{{ doc.customer_name }}</div>
+			<div>{{ doc.address_display or "" }}</div>
+			{{ gstin_line(doc.billing_address_gstin, doc.address_display) }}
+		</td>
+	</tr>
+	{%- if doc.shipping_address_name and doc.shipping_address_name != doc.customer_address %}
+	<tr>
+		<td colspan="2">
+			<div class="sg-label">Delivery address</div>
+			<div>{{ doc.shipping_address or "" }}</div>
+		</td>
+	</tr>
+	{%- endif %}
+</table>
+{%- endmacro -%}
+{%- macro items_and_totals(doc) -%}
+{%- set has_igst = doc.items | sum(attribute="igst_amount") | abs > 0 -%}
+{%- set has_intra = (doc.items | sum(attribute="cgst_amount") | abs > 0) or (doc.items | sum(attribute="sgst_amount") | abs > 0) -%}
+{%- set has_cess = doc.items | sum(attribute="cess_amount") | abs > 0 -%}
+<table class="sg-items">
+	<thead>
+		<tr>
+			<th>#</th><th>Description</th><th>HSN/SAC</th><th class="sg-num">Qty</th><th class="sg-num">Rate</th>
+			<th class="sg-num">Taxable Value</th>
+			{%- if has_intra %}<th class="sg-num">CGST</th><th class="sg-num">SGST</th>{% endif -%}
+			{%- if has_igst %}<th class="sg-num">IGST</th>{% endif -%}
+			{%- if has_cess %}<th class="sg-num">Cess</th>{% endif %}
+		</tr>
+	</thead>
+	<tbody>
+		{%- for row in doc.items %}
+		<tr>
+			<td>{{ row.idx }}</td>
+			<td>{{ row.item_name }}</td>
+			<td>{{ row.gst_hsn_code or "" }}</td>
+			<td class="sg-num">{{ frappe.utils.flt(row.qty|abs, 3) }} {{ row.uom }}</td>
+			<td class="sg-num">{{ money(row.rate) }}</td>
+			<td class="sg-num">{{ money(row.taxable_value) }}</td>
+			{%- if has_intra %}
+			<td class="sg-num">{{ pct(row.cgst_rate) }}<br>{{ money(row.cgst_amount) }}</td>
+			<td class="sg-num">{{ pct(row.sgst_rate) }}<br>{{ money(row.sgst_amount) }}</td>
+			{%- endif -%}
+			{%- if has_igst %}<td class="sg-num">{{ pct(row.igst_rate) }}<br>{{ money(row.igst_amount) }}</td>{% endif -%}
+			{%- if has_cess %}<td class="sg-num">{{ pct(row.cess_rate) }}<br>{{ money(row.cess_amount) }}</td>{% endif %}
+		</tr>
+		{%- endfor %}
+	</tbody>
+</table>
+<table class="sg-totals">
+	<tr><td>Total Taxable Value</td><td class="sg-num">{{ money(doc.items | sum(attribute="taxable_value")) }}</td></tr>
+	{%- if has_intra %}
+	<tr><td>Total CGST</td><td class="sg-num">{{ money(doc.items | sum(attribute="cgst_amount")) }}</td></tr>
+	<tr><td>Total SGST</td><td class="sg-num">{{ money(doc.items | sum(attribute="sgst_amount")) }}</td></tr>
+	{%- endif -%}
+	{%- if has_igst %}
+	<tr><td>Total IGST</td><td class="sg-num">{{ money(doc.items | sum(attribute="igst_amount")) }}</td></tr>
+	{%- endif -%}
+	{%- if has_cess %}
+	<tr><td>Total Cess</td><td class="sg-num">{{ money(doc.items | sum(attribute="cess_amount")) }}</td></tr>
+	{%- endif -%}
+	{%- if doc.rounding_adjustment %}
+	<tr><td>Rounding Adjustment</td><td class="sg-num">{{ money(doc.rounding_adjustment) }}</td></tr>
+	{%- endif %}
+	<tr class="sg-strong"><td>Grand Total</td><td class="sg-num">{{ money(doc.rounded_total or doc.grand_total) }}</td></tr>
+</table>
+<div class="sg-words">Amount in words: {{ doc.in_words or "" }}</div>
+{%- endmacro -%}
+{%- macro signature(doc) -%}
+<table class="sg-sign">
+	<tr>
+		<td></td>
+		<td class="sg-right">
+			<div>For {{ doc.company }}</div>
+			<div class="sg-sign-space"></div>
+			<div>Authorised Signatory</div>
+		</td>
+	</tr>
+</table>
+{%- endmacro -%}

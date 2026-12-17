@@ -14,7 +14,7 @@ FIXTURE_NAMES: dict[str, list[str]] = {
 	"Workflow": [],
 	"Workflow State": [],
 	"Workflow Action Master": [],
-	"Print Format": [],
+	"Print Format": ["Sarathi Credit Note", "Sarathi Sales Invoice (GST)"],  # P1-14
 	"Report": [],
 	"Workspace": [],
 }

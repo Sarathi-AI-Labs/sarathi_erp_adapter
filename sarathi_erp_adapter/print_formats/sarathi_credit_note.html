@@ -1,0 +1,20 @@
+{#- SPDX-License-Identifier: GPL-3.0-only -#}
+{#- Sarathi Credit Note: the particulars of a credit note (CGST Rules, rule 53(1A)). A return in ERPNext is a Sales
+    Invoice with is_return set; its amounts are stored negative and printed positive. Story P1-14. -#}
+<div class="sarathi-gst">
+	<h2 class="sg-title">Credit Note</h2>
+	<table class="sg-meta">
+		<tr>
+			<td>Credit Note No: <span class="sg-strong">{{ doc.name }}</span></td>
+			<td>Date: {{ frappe.utils.formatdate(doc.posting_date) }}</td>
+		</tr>
+		<tr>
+			<td>Against Invoice: {{ doc.return_against or "" }}
+				{%- if doc.return_against %} dated {{ frappe.utils.formatdate(frappe.db.get_value("Sales Invoice", doc.return_against, "posting_date")) }}{% endif %}</td>
+			<td>Place of Supply: {{ doc.place_of_supply or "" }}</td>
+		</tr>
+	</table>
+	{{ parties(doc) }}
+	{{ items_and_totals(doc) }}
+	{{ signature(doc) }}
+</div>
