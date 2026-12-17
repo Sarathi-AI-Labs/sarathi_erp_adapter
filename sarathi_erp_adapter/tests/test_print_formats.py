@@ -157,3 +157,37 @@ class TestNoDuplicateParticulars(IntegrationTestCase):
 			out = text(render(doc, fmt))
 			self.assertEqual(out.count(gst_data.COMPANY_GSTIN), 1, fmt)
 			self.assertEqual(out.count(doc.billing_address_gstin), 1, fmt)
+
+
+class TestLetterHead(IntegrationTestCase):
+	"""Found in P1-15: a company's letter head (its logo) never printed on the Sarathi formats."""
+
+	def setUp(self):
+		self.letter_head = frappe.get_doc(
+			{
+				"doctype": "Letter Head",
+				"letter_head_name": f"Sarathi Test Letter Head {frappe.generate_hash(length=6)}",
+				"source": "HTML",
+				"content": "<p>Sarathi Test Header {{ doc.name }}</p>",
+				"footer_source": "HTML",
+				"footer": "<p>Sarathi Test Footer</p>",
+			}
+		).insert(ignore_permissions=True)
+
+	def rendered(self, doc, fmt, **kwargs):
+		return text(frappe.get_print(doc.doctype, doc.name, print_format=fmt, doc=doc, **kwargs))
+
+	def test_the_chosen_letter_head_and_footer_print_on_both_formats(self):
+		inv = gst_data.make_invoice()
+		note = gst_data.make_credit_note(inv)
+		for doc, fmt in ((inv, INVOICE), (note, CREDIT)):
+			out = self.rendered(doc, fmt, letterhead=self.letter_head.name, no_letterhead=0)
+			self.assertIn(f"Sarathi Test Header {doc.name}", out, fmt)
+			self.assertIn("Sarathi Test Footer", out, fmt)
+			self.assertLess(out.index("Sarathi Test Header"), out.index("Authorised Signatory"), fmt)
+
+	def test_no_letterhead_leaves_it_out(self):
+		inv = gst_data.make_invoice()
+		out = self.rendered(inv, INVOICE, letterhead=self.letter_head.name, no_letterhead=1)
+		self.assertNotIn("Sarathi Test Header", out)
+		self.assertNotIn("Sarathi Test Footer", out)

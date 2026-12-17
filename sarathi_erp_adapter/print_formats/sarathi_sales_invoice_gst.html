@@ -1,6 +1,7 @@
 {#- SPDX-License-Identifier: GPL-3.0-only -#}
 {#- Sarathi Sales Invoice (GST): the particulars of a tax invoice (CGST Rules, rule 46). Story P1-14. -#}
 <div class="sarathi-gst">
+	{{ letter_head_top() }}
 	<h2 class="sg-title">Tax Invoice</h2>
 	<table class="sg-meta">
 		<tr>
@@ -18,4 +19,5 @@
 	{{ parties(doc) }}
 	{{ items_and_totals(doc) }}
 	{{ signature(doc) }}
+	{{ letter_head_footer() }}
 </div>
