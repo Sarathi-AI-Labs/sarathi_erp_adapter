@@ -2,6 +2,7 @@
 """One passing bench test that proves the harness (story P1-06): the app is installed and its hooks follow the rules in
 architecture sections 4.3 and 4.4. Run: bench --site <site> run-tests --app sarathi_erp_adapter"""
 import importlib
+from pathlib import Path
 
 import frappe
 from frappe.tests import IntegrationTestCase
@@ -25,7 +26,11 @@ class TestHarness(IntegrationTestCase):
 
 	def test_the_hooks_stay_inside_the_customisation_policy(self):
 		# No class replacement without a decision record (section 4.3), and no UI scripts shipped as fixtures.
-		self.assertFalse(frappe.get_hooks("override_doctype_class", app_name=APP))
+		# Replacing a class is allowed only with a written decision record in docs/decisions/ that names the DocType.
+		records = Path(frappe.get_app_path(APP)).parent / "docs" / "decisions"
+		text = "".join(f.read_text() for f in records.glob("*.md")) if records.is_dir() else ""
+		for doctype in frappe.get_hooks("override_doctype_class", app_name=APP) or {}:
+			self.assertIn(doctype, text, f"override_doctype_class for {doctype} needs a decision record")
 		for name in ("Server Script", "Client Script"):
 			for fixture in frappe.get_hooks("fixtures", app_name=APP):
 				doctype = fixture["dt"] if isinstance(fixture, dict) else fixture
