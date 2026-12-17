@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: GPL-3.0-only
+"""Frappe hooks of the Sarathi ERP adapter.
+
+Every Sarathi change inside Frappe lives in this app (architecture sections 3.1 and 4.3). Keep this file in sections, in
+this order, and keep it free of anything that is not a hook. Changes are made like this:
+
+* new behaviour on an existing DocType: `extend_doctype_class` (never `override_doctype_class` without a decision record)
+* Custom Fields and Property Setters: Python, in `install.after_install` and `install.after_migrate` (idempotent)
+* Workflows, Print Formats, Reports, Workspaces: `fixtures`, filtered by explicit names that start with "Sarathi"
+* no Server Scripts and no Client Scripts typed in the UI
+"""
+
+# Identity
+# --------
+app_name = "sarathi_erp_adapter"
+app_title = "Sarathi ERP Adapter"
+app_publisher = "Sarathi-AI-Labs"
+app_description = "Sarathi changes inside Frappe and ERPNext"
+app_email = "noreply@sarathi-ai-labs.invalid"
+app_license = "gpl-3.0"
+
+# Install and migrate
+# -------------------
+# Both run on every fresh site and on every migrate, so everything they call must be safe to run again.
+after_install = "sarathi_erp_adapter.install.after_install"
+after_migrate = "sarathi_erp_adapter.install.after_migrate"
+
+# DocType behaviour
+# -----------------
+# extend_doctype_class = {"Sales Invoice": "sarathi_erp_adapter.overrides.sales_invoice.SarathiSalesInvoice"}
+# doc_events = {}
+
+# Scheduled jobs
+# --------------
+# scheduler_events = {}
+
+# Fixtures
+# --------
+# Only explicit names that start with "Sarathi", for example:
+# fixtures = [{"dt": "Workflow", "filters": [["name", "like", "Sarathi%"]]}]

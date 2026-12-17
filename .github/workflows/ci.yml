@@ -17,3 +17,75 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Check LICENSE and SPDX headers
         run: python3 .github/scripts/check_headers.py --expect GPL-3.0-only
+
+  repo-tests:
+    name: Repository tests (scripts and workflows)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Run pytest
+        run: |
+          python3 -m pip install pytest pyyaml
+          python3 -m pytest tests -q
+
+  base-image-note:
+    # The base image (frappe_docker image with the pinned apps, tag base-develop-latest) is published by the platform repo's
+    # build-base.yml (story P1-18). Until then BASE_IMAGE is unset and the bench tests cannot run here.
+    name: Bench tests need the base image
+    if: vars.BASE_IMAGE == ''
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "Bench tests skipped: the base image is not published yet (story P1-18). Set the repository variable BASE_IMAGE (for example ghcr.io/sarathi-ai-labs/base:develop-latest) to turn them on." >> "$GITHUB_STEP_SUMMARY"
+
+  bench-tests:
+    # bench run-tests inside the base image, twice: with every app the image carries (full) and with only the lite apps
+    # (architecture section 4.4: the adapter's tests must pass with only the lite apps installed).
+    name: bench run-tests (${{ matrix.name }} apps)
+    if: vars.BASE_IMAGE != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: full
+            apps: erpnext hrms india_compliance whatsapp
+          - name: lite
+            apps: erpnext india_compliance whatsapp
+    container:
+      image: ${{ vars.BASE_IMAGE }}
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ github.token }}
+    services:
+      db:
+        image: mariadb:11.8
+        env:
+          MARIADB_ROOT_PASSWORD: ci-only-not-a-secret
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=5s --health-timeout=5s --health-retries=20
+      redis:
+        image: valkey/valkey:9
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: sarathi_erp_adapter
+      - name: Link the adapter into the bench and create the site
+        working-directory: /home/frappe/frappe-bench
+        run: |
+          set -eu
+          bench get-app --soft-link "$GITHUB_WORKSPACE/sarathi_erp_adapter"
+          bench set-config -g db_host db
+          bench set-config -g redis_cache redis://redis:6379
+          bench set-config -g redis_queue redis://redis:6379
+          bench set-config -g redis_socketio redis://redis:6379
+          bench new-site test.localhost --db-host db --db-root-username root --db-root-password ci-only-not-a-secret \
+            --admin-password ci-only-not-a-secret --mariadb-user-host-login-scope=% \
+            $(for a in ${{ matrix.apps }}; do printf -- '--install-app %s ' "$a"; done) --install-app sarathi_erp_adapter
+          bench --site test.localhost set-config allow_tests true
+      - name: bench run-tests
+        working-directory: /home/frappe/frappe-bench
+        run: bench --site test.localhost run-tests --app sarathi_erp_adapter
