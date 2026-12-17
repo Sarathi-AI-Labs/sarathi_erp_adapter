@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Branding tests (story P1-07, architecture section 8.4): Sarathi ERP name, logo, favicon, splash, footer and the
 non-affiliation sentence, set by idempotent code. Run: bench --site <site> run-tests --app sarathi_erp_adapter"""
+
 import re
 from pathlib import Path
 

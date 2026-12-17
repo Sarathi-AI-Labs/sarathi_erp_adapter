@@ -7,6 +7,7 @@ were changed is put back, and a correct one is left alone (no save, so no new `m
 "Sarathi Automation" is the least-privilege role of the per-tenant Core service user (architecture section 5.4). It starts with
 no permissions at all and no desk access; each command that needs a permission grants it explicitly in its own story.
 """
+
 import frappe
 
 ROLES: dict[str, dict] = {

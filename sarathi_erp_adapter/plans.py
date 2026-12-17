@@ -13,6 +13,7 @@ if the customer confirms in writing after a backup, by a person, never by a scri
 This part of the file is plain data and imports nothing from Frappe, because the platform repo reads it to keep its own plan
 table identical. Frappe is imported inside the functions.
 """
+
 from dataclasses import dataclass
 
 BOOKS_APPS = ("erpnext", "india_compliance", "whatsapp", "sarathi_erp_adapter")
@@ -78,7 +79,9 @@ def _set_modules_hidden(modules: set[str], hidden: int) -> None:
 
 	if not modules:
 		return
-	for name, current in frappe.get_all("Workspace", filters={"module": ["in", sorted(modules)]}, fields=["name", "is_hidden"], as_list=True):
+	for name, current in frappe.get_all(
+		"Workspace", filters={"module": ["in", sorted(modules)]}, fields=["name", "is_hidden"], as_list=True
+	):
 		if current != hidden:
 			frappe.db.set_value("Workspace", name, "is_hidden", hidden)
 
@@ -91,7 +94,9 @@ def apply() -> None:
 		return  # unset or unknown: leave the site as it is
 	enabled = set(frappe.conf.get("sarathi_addons") or [])
 	hidden = set(PLANS[plan].hidden_modules)
-	managed = {m for p in PLANS.values() for m in p.hidden_modules}  # every module any plan or add-on can hide
+	managed = {
+		m for p in PLANS.values() for m in p.hidden_modules
+	}  # every module any plan or add-on can hide
 	for key, addon in ADDONS.items():
 		managed |= set(addon.modules)
 		if key not in enabled:

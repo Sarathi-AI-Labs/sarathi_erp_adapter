@@ -8,6 +8,7 @@ is left alone (no save, so no new `modified`). All field names start with `sarat
 Fields on the documents Sarathi Core can create as drafts (money, stock and tax, architecture section 5.4): a marker that
 the draft came from Core, and the idempotency key of the command that created it.
 """
+
 import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
@@ -55,7 +56,10 @@ def _needs_saving(doctype: str, df: dict) -> bool:
 	existing = frappe.db.get_value("Custom Field", f"{doctype}-{df['fieldname']}", list(df), as_dict=True)
 	if not existing:
 		return True
-	return any(existing[key] != value and not (existing[key] in (None, "") and value in (None, "", 0)) for key, value in df.items())
+	return any(
+		existing[key] != value and not (existing[key] in (None, "") and value in (None, "", 0))
+		for key, value in df.items()
+	)
 
 
 def apply() -> None:

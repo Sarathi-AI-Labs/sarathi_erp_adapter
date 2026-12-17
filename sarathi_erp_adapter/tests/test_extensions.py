@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """extend_doctype_class pattern and the no-UI-scripts guard (story P1-09, architecture section 4.3).
 Run: bench --site <site> run-tests --app sarathi_erp_adapter"""
+
 import frappe
 from frappe.tests import IntegrationTestCase
 
@@ -43,7 +44,9 @@ class TestExtendDoctypeClass(IntegrationTestCase):
 		self.assertEqual(calls, ["standard", "standard"])
 		with self.assertRaises(frappe.ValidationError):
 			Extended(sarathi_created_by_core=1, sarathi_command_id="").validate()
-		self.assertEqual(calls, ["standard", "standard", "standard"], "the base validation runs before the new rule")
+		self.assertEqual(
+			calls, ["standard", "standard", "standard"], "the base validation runs before the new rule"
+		)
 
 
 class TestNoUiScriptsGuard(IntegrationTestCase):
@@ -75,7 +78,13 @@ class TestNoUiScriptsGuard(IntegrationTestCase):
 		from sarathi_erp_adapter import guards
 
 		script = frappe.get_doc(
-			{"doctype": "Client Script", "name": "Sarathi Test Planted Client Script", "dt": "ToDo", "script": "// x", "enabled": 0}
+			{
+				"doctype": "Client Script",
+				"name": "Sarathi Test Planted Client Script",
+				"dt": "ToDo",
+				"script": "// x",
+				"enabled": 0,
+			}
 		).insert()
 		self.assertIn(("Client Script", script.name), guards.find_ui_scripts())
 		with self.assertRaises(frappe.ValidationError):
