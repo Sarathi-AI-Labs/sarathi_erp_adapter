@@ -53,7 +53,11 @@ def test_the_records_are_sales_invoice_jinja_formats_owned_by_the_adapter():
 	for record in pf.records():
 		assert record["doctype"] == "Print Format"
 		assert record["doc_type"] == "Sales Invoice"
-		assert (record["module"], record["standard"], record["custom_format"]) == ("Sarathi ERP Adapter", "No", 1)
+		assert (record["module"], record["standard"], record["custom_format"]) == (
+			"Sarathi ERP Adapter",
+			"No",
+			1,
+		)
 		assert record["print_format_type"] == "Jinja"
 	credit = next(r for r in pf.records() if r["name"] == "Sarathi Credit Note")
 	assert credit["absolute_value"] == 1, "return amounts print as positive numbers"

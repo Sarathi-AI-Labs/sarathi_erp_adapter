@@ -1,2 +1,21 @@
 {#- SPDX-License-Identifier: GPL-3.0-only -#}
-<div class="sarathi-gst">Tax Invoice</div>
+{#- Sarathi Sales Invoice (GST): the particulars of a tax invoice (CGST Rules, rule 46). Story P1-14. -#}
+<div class="sarathi-gst">
+	<h2 class="sg-title">Tax Invoice</h2>
+	<table class="sg-meta">
+		<tr>
+			<td>Invoice No: <span class="sg-strong">{{ doc.name }}</span></td>
+			<td>Date: {{ frappe.utils.formatdate(doc.posting_date) }}</td>
+		</tr>
+		<tr>
+			<td>Place of Supply: {{ doc.place_of_supply or "" }}</td>
+			<td>Tax payable on reverse charge: {{ "Yes" if doc.is_reverse_charge else "No" }}</td>
+		</tr>
+		{%- if doc.irn %}
+		<tr><td colspan="2">IRN: {{ doc.irn }}</td></tr>
+		{%- endif %}
+	</table>
+	{{ parties(doc) }}
+	{{ items_and_totals(doc) }}
+	{{ signature(doc) }}
+</div>

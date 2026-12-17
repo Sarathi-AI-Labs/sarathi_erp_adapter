@@ -20,15 +20,21 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 FIXTURE = HERE.parent / "fixtures" / "print_format.json"
 CSS = "sarathi_gst.css"
+MACROS = "_sarathi_gst_macros.html"  # shared by every format, put in front of each template
 
 FORMATS: dict[str, dict] = {
 	"Sarathi Sales Invoice (GST)": {"template": "sarathi_sales_invoice_gst.html", "renderer": "PlutoPrint"},
-	"Sarathi Credit Note": {"template": "sarathi_credit_note.html", "renderer": "PlutoPrint", "absolute_value": 1},
+	"Sarathi Credit Note": {
+		"template": "sarathi_credit_note.html",
+		"renderer": "PlutoPrint",
+		"absolute_value": 1,
+	},
 }
 
 
 def records() -> list[dict]:
 	css = (HERE / CSS).read_text()
+	macros = (HERE / MACROS).read_text()
 	return [
 		{
 			"doctype": "Print Format",
@@ -39,7 +45,7 @@ def records() -> list[dict]:
 			"custom_format": 1,
 			"disabled": 0,
 			"print_format_type": "Jinja",
-			"html": (HERE / spec["template"]).read_text(),
+			"html": macros + (HERE / spec["template"]).read_text(),
 			"css": css,
 			"pdf_generator": spec["renderer"],
 			"absolute_value": spec.get("absolute_value", 0),

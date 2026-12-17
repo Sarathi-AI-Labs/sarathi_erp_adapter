@@ -1,2 +1,18 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-.sarathi-gst { font-size: 10pt; }
+/* Sarathi GST print formats (story P1-14). Tables and blocks only, so PlutoPrint renders it. */
+.sarathi-gst { font-size: 9pt; color: #111; }
+.sarathi-gst table { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
+.sarathi-gst td, .sarathi-gst th { padding: 4px 6px; vertical-align: top; text-align: left; }
+.sarathi-gst .sg-title { text-align: center; font-size: 14pt; margin: 0 0 8px 0; }
+.sarathi-gst .sg-label { font-size: 8pt; color: #555; text-transform: uppercase; }
+.sarathi-gst .sg-strong { font-weight: bold; }
+.sarathi-gst .sg-half { width: 50%; border: 1px solid #999; }
+.sarathi-gst .sg-items th, .sarathi-gst .sg-items td { border: 1px solid #999; }
+.sarathi-gst .sg-items thead { display: table-header-group; }
+.sarathi-gst .sg-items tr { page-break-inside: avoid; }
+.sarathi-gst .sg-num { text-align: right; }
+.sarathi-gst .sg-totals { width: 50%; margin-left: 50%; }
+.sarathi-gst .sg-totals td { border-bottom: 1px solid #ddd; }
+.sarathi-gst .sg-words { margin: 6px 0 16px 0; }
+.sarathi-gst .sg-right { text-align: right; }
+.sarathi-gst .sg-sign-space { height: 40px; }
