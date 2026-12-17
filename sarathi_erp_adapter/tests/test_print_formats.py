@@ -118,7 +118,9 @@ class TestRenderer(IntegrationTestCase):
 			stored = frappe.db.get_value("Print Format", name, "pdf_generator")
 			self.assertEqual(stored, spec["renderer"] if installed else "chrome", name)
 
-	def test_frappe_picks_plutoprint_when_it_is_installed_else_chromium_and_the_template_adds_no_blocker(self):
+	def test_frappe_picks_plutoprint_when_it_is_installed_else_chromium_and_the_template_adds_no_blocker(
+		self,
+	):
 		from frappe.utils.pdf_generator.pluto import plutoprint_blockers
 		from frappe.utils.print_utils import resolve_pdf_generator
 

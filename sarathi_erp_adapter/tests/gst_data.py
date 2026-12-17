@@ -50,7 +50,10 @@ def _address(title, link_doctype, link_name, gstin_value, state, is_company=Fals
 def company_address() -> str:
 	name = company()
 	existing = frappe.db.get_value("Address", {"gstin": COMPANY_GSTIN, "is_your_company_address": 1}, "name")
-	return existing or _address(f"{name} Office", "Company", name, COMPANY_GSTIN, COMPANY_STATE, is_company=True).name
+	return (
+		existing
+		or _address(f"{name} Office", "Company", name, COMPANY_GSTIN, COMPANY_STATE, is_company=True).name
+	)
 
 
 def customer(registered: bool = True, intra_state: bool = True):
@@ -89,7 +92,9 @@ def item() -> str:
 def make_invoice(intra_state=True, registered=True, lines=1, reverse_charge=False):
 	cust, address = customer(registered, intra_state)
 	abbr = frappe.db.get_value("Company", company(), "abbr")
-	template = "Output GST {}{}-state - {}".format("RCM " if reverse_charge else "", "In" if intra_state else "Out", abbr)
+	template = "Output GST {}{}-state - {}".format(
+		"RCM " if reverse_charge else "", "In" if intra_state else "Out", abbr
+	)
 	code = item()
 	doc = frappe.get_doc(
 		{
@@ -102,7 +107,9 @@ def make_invoice(intra_state=True, registered=True, lines=1, reverse_charge=Fals
 			"due_date": add_days(nowdate(), 30),
 			"is_reverse_charge": int(reverse_charge),
 			"taxes_and_charges": template,
-			"items": [{"item_code": code, "qty": 2 + i, "rate": 1000 + i, "gst_hsn_code": HSN} for i in range(lines)],
+			"items": [
+				{"item_code": code, "qty": 2 + i, "rate": 1000 + i, "gst_hsn_code": HSN} for i in range(lines)
+			],
 		}
 	)
 	doc.append_taxes_from_master()
