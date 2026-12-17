@@ -1,0 +1,32 @@
+[
+ {
+  "doctype": "Print Format",
+  "name": "Sarathi Credit Note",
+  "doc_type": "Sales Invoice",
+  "module": "Sarathi ERP Adapter",
+  "standard": "No",
+  "custom_format": 1,
+  "disabled": 0,
+  "print_format_type": "Jinja",
+  "html": "{#- SPDX-License-Identifier: GPL-3.0-only -#}\n<div class=\"sarathi-gst\">Credit Note</div>\n",
+  "css": "/* SPDX-License-Identifier: GPL-3.0-only */\n.sarathi-gst { font-size: 10pt; }\n",
+  "pdf_generator": "PlutoPrint",
+  "absolute_value": 1,
+  "paper_size": "A4"
+ },
+ {
+  "doctype": "Print Format",
+  "name": "Sarathi Sales Invoice (GST)",
+  "doc_type": "Sales Invoice",
+  "module": "Sarathi ERP Adapter",
+  "standard": "No",
+  "custom_format": 1,
+  "disabled": 0,
+  "print_format_type": "Jinja",
+  "html": "{#- SPDX-License-Identifier: GPL-3.0-only -#}\n<div class=\"sarathi-gst\">Tax Invoice</div>\n",
+  "css": "/* SPDX-License-Identifier: GPL-3.0-only */\n.sarathi-gst { font-size: 10pt; }\n",
+  "pdf_generator": "PlutoPrint",
+  "absolute_value": 0,
+  "paper_size": "A4"
+ }
+]
