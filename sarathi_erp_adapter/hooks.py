@@ -33,7 +33,10 @@ after_migrate = "sarathi_erp_adapter.install.after_migrate"
 
 # DocType behaviour
 # -----------------
-# extend_doctype_class = {"Sales Invoice": "sarathi_erp_adapter.overrides.sales_invoice.SarathiSalesInvoice"}
+# Mixins, never override_doctype_class. The pattern is in sarathi_erp_adapter/extensions/__init__.py.
+extend_doctype_class = {
+	"Sales Invoice": "sarathi_erp_adapter.extensions.command_marker.SarathiCommandMarkerMixin",
+}
 # doc_events = {}
 
 # Scheduled jobs
