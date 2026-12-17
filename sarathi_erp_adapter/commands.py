@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Bench commands of the Sarathi ERP adapter (found by bench in `<app>.commands.commands`)."""
+
 import sys
 
 import click

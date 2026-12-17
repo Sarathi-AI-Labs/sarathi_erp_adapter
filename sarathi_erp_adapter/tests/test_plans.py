@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Plans, add-ons and the optional-app guard (story P1-11, architecture section 4.4).
 Run: bench --site <site> run-tests --app sarathi_erp_adapter"""
+
 import re
 from pathlib import Path
 from unittest import mock
@@ -120,7 +121,13 @@ class TestPlanApplication(IntegrationTestCase):
 		plans.apply()
 		email = "sarathi-plan-test@example.com"
 		frappe.get_doc(
-			{"doctype": "User", "email": email, "first_name": "Plan", "send_welcome_email": 0, "roles": [{"role": "Accounts User"}]}
+			{
+				"doctype": "User",
+				"email": email,
+				"first_name": "Plan",
+				"send_welcome_email": 0,
+				"roles": [{"role": "Accounts User"}],
+			}
 		).insert(ignore_permissions=True)
 		self.assertNotIn("Workspace Manager", frappe.get_roles(email))
 		frappe.set_user(email)

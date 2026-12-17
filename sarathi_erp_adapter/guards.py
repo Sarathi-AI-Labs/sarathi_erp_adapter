@@ -9,6 +9,7 @@ Everything goes through the adapter. Run on any site with:
 It names every script it finds and exits with status 1. (`bench execute` is no use here: it hides the real error of a
 function that raises.)
 """
+
 import frappe
 
 SCRIPT_DOCTYPES = ("Server Script", "Client Script")

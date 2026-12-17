@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """One passing bench test that proves the harness (story P1-06): the app is installed and its hooks follow the rules in
 architecture sections 4.3 and 4.4. Run: bench --site <site> run-tests --app sarathi_erp_adapter"""
+
 import importlib
 from pathlib import Path
 

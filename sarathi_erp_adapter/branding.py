@@ -6,6 +6,7 @@ their marks in our product name, logo or domains, and nothing may suggest sponso
 name, logo, favicon, splash and footer through the standard settings documents, and only saves a document when a value
 differs, so running it again changes nothing.
 """
+
 import frappe
 
 APP = "sarathi_erp_adapter"

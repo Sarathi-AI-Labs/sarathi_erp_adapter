@@ -4,6 +4,7 @@ created it (architecture sections 5.4: every command has an idempotency key; the
 
 Follow this file when you extend another DocType; the rules are in `extensions/__init__.py`.
 """
+
 import frappe
 from frappe import _
 

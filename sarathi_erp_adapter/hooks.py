@@ -46,6 +46,6 @@ extend_doctype_class = {
 # Fixtures
 # --------
 # Only explicit names that start with "Sarathi": the lists are in fixture_names.py, and `build` refuses anything else.
-from sarathi_erp_adapter.fixture_names import FIXTURE_NAMES, build  # noqa: E402
+from sarathi_erp_adapter.fixture_names import FIXTURE_NAMES, build
 
 fixtures = build(FIXTURE_NAMES)

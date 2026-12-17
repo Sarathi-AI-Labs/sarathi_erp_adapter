@@ -28,6 +28,8 @@ def build(names: dict[str, list[str]]) -> list[dict]:
 			raise ValueError(f"{doctype!r} is not a DocType the adapter exports as a fixture")
 		for name in listed:
 			if not name.startswith(PREFIX) or any(ch in name for ch in "%*_"):
-				raise ValueError(f"fixture name {name!r} for {doctype} must start with {PREFIX!r} and contain no wildcard")
+				raise ValueError(
+					f"fixture name {name!r} for {doctype} must start with {PREFIX!r} and contain no wildcard"
+				)
 		fixtures.append({"dt": doctype, "filters": [["name", "in", list(listed)]]})
 	return fixtures

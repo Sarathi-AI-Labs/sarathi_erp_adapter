@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Custom Fields defined in Python (story P1-08, architecture section 4.3): present after install, restored by migrate,
 and running the setup again changes nothing. Run: bench --site <site> run-tests --app sarathi_erp_adapter"""
+
 import frappe
 from frappe.tests import IntegrationTestCase
 
@@ -18,12 +19,24 @@ FIELDS = ("sarathi_section", "sarathi_created_by_core", "sarathi_command_id")
 
 def rows():
 	"""Every Sarathi Custom Field as comparable dicts, without the audit columns."""
-	out = frappe.get_all("Custom Field", filters={"fieldname": ["like", "sarathi%"]}, fields=["*"], order_by="name")
-	return [{k: v for k, v in r.items() if k not in ("modified", "creation", "modified_by", "owner", "idx")} for r in out]
+	out = frappe.get_all(
+		"Custom Field", filters={"fieldname": ["like", "sarathi%"]}, fields=["*"], order_by="name"
+	)
+	return [
+		{k: v for k, v in r.items() if k not in ("modified", "creation", "modified_by", "owner", "idx")}
+		for r in out
+	]
 
 
 def stamps():
-	return dict(frappe.get_all("Custom Field", filters={"fieldname": ["like", "sarathi%"]}, fields=["name", "modified"], as_list=True))
+	return dict(
+		frappe.get_all(
+			"Custom Field",
+			filters={"fieldname": ["like", "sarathi%"]},
+			fields=["name", "modified"],
+			as_list=True,
+		)
+	)
 
 
 class TestCustomFields(IntegrationTestCase):
@@ -50,7 +63,9 @@ class TestCustomFields(IntegrationTestCase):
 		for doctype in DOCTYPES:
 			for fieldname in ("sarathi_created_by_core", "sarathi_command_id"):
 				df = frappe.get_meta(doctype).get_field(fieldname)
-				self.assertEqual((df.read_only, df.print_hide, df.no_copy), (1, 1, 1), f"{doctype}.{fieldname}")
+				self.assertEqual(
+					(df.read_only, df.print_hide, df.no_copy), (1, 1, 1), f"{doctype}.{fieldname}"
+				)
 
 	def test_applying_twice_changes_nothing(self):
 		from sarathi_erp_adapter import custom_fields
@@ -69,7 +84,9 @@ class TestCustomFields(IntegrationTestCase):
 		frappe.db.set_value("Custom Field", "Journal Entry-sarathi_created_by_core", "read_only", 0)
 		install.after_migrate()
 		self.assertTrue(frappe.get_meta("Stock Entry").has_field("sarathi_command_id"))
-		self.assertEqual(frappe.db.get_value("Custom Field", "Journal Entry-sarathi_created_by_core", "read_only"), 1)
+		self.assertEqual(
+			frappe.db.get_value("Custom Field", "Journal Entry-sarathi_created_by_core", "read_only"), 1
+		)
 
 	def test_a_fresh_site_and_a_migrated_site_have_the_same_configuration(self):
 		from sarathi_erp_adapter import install
@@ -84,4 +101,6 @@ class TestCustomFields(IntegrationTestCase):
 		for entry in (install.after_install, install.after_migrate):
 			frappe.delete_doc("Custom Field", "Payment Entry-sarathi_command_id", force=True)
 			entry()
-			self.assertTrue(frappe.db.exists("Custom Field", "Payment Entry-sarathi_command_id"), entry.__name__)
+			self.assertTrue(
+				frappe.db.exists("Custom Field", "Payment Entry-sarathi_command_id"), entry.__name__
+			)

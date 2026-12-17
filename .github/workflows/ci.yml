@@ -18,6 +18,16 @@ jobs:
       - name: Check LICENSE and SPDX headers
         run: python3 .github/scripts/check_headers.py --expect GPL-3.0-only
 
+  lint:
+    name: Lint (pre-commit hooks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Run every hook in .pre-commit-config.yaml (ruff, prettier, eslint and the file checks)
+        run: |
+          python3 -m pip install pre-commit==4.3.0
+          pre-commit run --all-files --show-diff-on-failure
+
   repo-tests:
     name: Repository tests (scripts and workflows)
     runs-on: ubuntu-latest

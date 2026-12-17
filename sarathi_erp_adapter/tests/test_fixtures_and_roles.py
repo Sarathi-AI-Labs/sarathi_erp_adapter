@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Scoped fixtures and idempotent roles (story P1-10, architecture section 4.3).
 Run: bench --site <site> run-tests --app sarathi_erp_adapter"""
+
 import json
 import shutil
 from pathlib import Path
@@ -10,7 +11,14 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 APP = "sarathi_erp_adapter"
-FIXTURE_DOCTYPES = ("Workflow", "Workflow State", "Workflow Action Master", "Print Format", "Report", "Workspace")
+FIXTURE_DOCTYPES = (
+	"Workflow",
+	"Workflow State",
+	"Workflow Action Master",
+	"Print Format",
+	"Report",
+	"Workspace",
+)
 ROLE = "Sarathi Automation"
 
 
@@ -26,7 +34,9 @@ class TestScopedFixtures(IntegrationTestCase):
 			filters = fixture["filters"]
 			self.assertEqual(len(filters), 1, fixture["dt"])
 			field, operator, names = filters[0]
-			self.assertEqual((field, operator), ("name", "in"), "no LIKE and no other filter: explicit names only")
+			self.assertEqual(
+				(field, operator), ("name", "in"), "no LIKE and no other filter: explicit names only"
+			)
 			self.assertIsInstance(names, list)
 			for name in names:
 				self.assertTrue(name.startswith("Sarathi"), (fixture["dt"], name))

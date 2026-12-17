@@ -8,7 +8,12 @@
 		"Sarathi AI Labs is not affiliated with or endorsed by Frappe.";
 
 	function install() {
-		if (!frappe.ui || !frappe.ui.misc || !frappe.ui.misc.about || frappe.ui.misc.about.__sarathi) {
+		if (
+			!frappe.ui ||
+			!frappe.ui.misc ||
+			!frappe.ui.misc.about ||
+			frappe.ui.misc.about.__sarathi
+		) {
 			return;
 		}
 		const original = frappe.ui.misc.about;
