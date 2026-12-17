@@ -2,6 +2,8 @@
 // Desk "About" dialog for Sarathi ERP (story P1-07, architecture section 8.4). Wraps Frappe's dialog: shows the Sarathi ERP
 // name and the trademark and non-affiliation sentence, and hides Frappe's own header block (wordmark and social links) so
 // nothing suggests Sarathi ERP is a Frappe product. The version rows stay: they are factual.
+// Story P1-12 (section 8.3) adds the Source code and Open-source notices links with the running release, from
+// frappe.boot.sarathi_links (set by sarathi_erp_adapter.notices.boot_session).
 (function () {
 	const NON_AFFILIATION =
 		"ERPNext and Frappe are trademarks of Frappe Technologies Pvt. Ltd.; " +
@@ -32,6 +34,26 @@
 				);
 				$body.append(`<p class="sarathi-about-notice text-p-sm text-ink-gray-5 m-0"></p>`);
 				$body.find(".sarathi-about-notice").text(NON_AFFILIATION);
+				const links = frappe.boot && frappe.boot.sarathi_links;
+				if (links) {
+					const $links = $(`<p class="sarathi-about-links text-p-sm m-0"></p>`);
+					$links.append(
+						$("<a>", {
+							href: links.source_url,
+							target: "_blank",
+							rel: "noopener",
+						}).text("Source code"),
+						document.createTextNode(" · "),
+						$("<a>", {
+							href: links.notices_url,
+							target: "_blank",
+							rel: "noopener",
+						}).text("Open-source notices"),
+						document.createTextNode(" · "),
+						$("<span>").text(`Release ${links.release}`)
+					);
+					$body.append($links);
+				}
 			}
 		};
 		wrapped.__sarathi = true;

@@ -25,6 +25,11 @@ app_license = "gpl-3.0"
 app_logo_url = "/assets/sarathi_erp_adapter/images/sarathi-erp-logo.svg"
 app_include_js = "/assets/sarathi_erp_adapter/js/about.js"
 
+# Source code and Open-source notices links (P1-12): the About dialog reads them from the boot, the website footer from
+# the page context. The running release comes from the image (SARATHI_RELEASE), never from the database.
+boot_session = "sarathi_erp_adapter.notices.boot_session"
+update_website_context = "sarathi_erp_adapter.notices.update_website_context"
+
 # Install and migrate
 # -------------------
 # Both run on every fresh site and on every migrate, so everything they call must be safe to run again.
