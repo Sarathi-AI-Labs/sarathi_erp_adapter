@@ -87,6 +87,14 @@
 </table>
 <div class="sg-words">Amount in words: {{ doc.in_words or "" }}</div>
 {%- endmacro -%}
+{#- The letter head chosen when printing (a company logo, usually). Frappe passes its rendered HTML as letter_head and
+    footer; custom formats must place them themselves, or the logo never prints. -#}
+{%- macro letter_head_top() -%}
+{%- if letter_head and not no_letterhead %}<div class="letter-head sg-letter-head">{{ letter_head }}</div>{% endif -%}
+{%- endmacro -%}
+{%- macro letter_head_footer() -%}
+{%- if footer and not no_letterhead %}<div class="sg-letter-foot">{{ footer }}</div>{% endif -%}
+{%- endmacro -%}
 {%- macro signature(doc) -%}
 <table class="sg-sign">
 	<tr>

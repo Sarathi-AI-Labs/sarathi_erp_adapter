@@ -2,6 +2,7 @@
 {#- Sarathi Credit Note: the particulars of a credit note (CGST Rules, rule 53(1A)). A return in ERPNext is a Sales
     Invoice with is_return set; its amounts are stored negative and printed positive. Story P1-14. -#}
 <div class="sarathi-gst">
+	{{ letter_head_top() }}
 	<h2 class="sg-title">Credit Note</h2>
 	<table class="sg-meta">
 		<tr>
@@ -17,4 +18,5 @@
 	{{ parties(doc) }}
 	{{ items_and_totals(doc) }}
 	{{ signature(doc) }}
+	{{ letter_head_footer() }}
 </div>
