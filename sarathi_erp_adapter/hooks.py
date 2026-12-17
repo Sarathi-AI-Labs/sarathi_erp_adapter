@@ -19,6 +19,12 @@ app_description = "Sarathi changes inside Frappe and ERPNext"
 app_email = "noreply@sarathi-ai-labs.invalid"
 app_license = "gpl-3.0"
 
+# Branding (story P1-07)
+# ----------------------
+# The name, favicon, splash and footer are settings documents, set by `branding.apply()` from `install.setup()`.
+app_logo_url = "/assets/sarathi_erp_adapter/images/sarathi-erp-logo.svg"
+app_include_js = "/assets/sarathi_erp_adapter/js/about.js"
+
 # Install and migrate
 # -------------------
 # Both run on every fresh site and on every migrate, so everything they call must be safe to run again.
