@@ -27,4 +27,31 @@ def check_ui_scripts(context):
 	click.echo(f"{site}: no Server Scripts or Client Scripts.")
 
 
-commands = [check_ui_scripts]
+@click.command("sarathi-sanitize-staging")
+@click.option(
+	"--salt", envvar="SARATHI_SANITIZE_SALT", help="Masking salt (default: a new random one per run)"
+)
+@pass_context
+def sanitize_staging(context, salt=None):
+	"""Clean a restored staging copy: remove credentials and mask personal data (story P2-10, section 12.4).
+
+	Refuses unless the site's config has sarathi_staging, pause_scheduler, mute_emails and maintenance_mode set."""
+	from sarathi_erp_adapter import staging
+
+	site = get_site(context)
+	frappe.init(site)
+	frappe.connect()
+	frappe.set_user("Administrator")
+	try:
+		report = staging.sanitize(salt)
+	except staging.Refused as exc:
+		click.echo(f"REFUSED {exc}")
+		sys.exit(1)
+	finally:
+		frappe.destroy()
+	for key, value in report.items():
+		click.echo(f"  {key}: {value}")
+	click.echo(f"{site}: credentials removed and personal data masked.")
+
+
+commands = [check_ui_scripts, sanitize_staging]
