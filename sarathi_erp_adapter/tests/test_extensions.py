@@ -102,4 +102,6 @@ class TestNoUiScriptsGuard(IntegrationTestCase):
 	def test_there_is_a_bench_command_for_the_check(self):
 		from sarathi_erp_adapter import commands
 
-		self.assertEqual([c.name for c in commands.commands], ["sarathi-check-ui-scripts"])
+		self.assertEqual(
+			[c.name for c in commands.commands], ["sarathi-check-ui-scripts", "sarathi-sanitize-staging"]
+		)
