@@ -18,6 +18,17 @@ def workspace_hidden(name):
 
 
 class TestPlanDefinitions(IntegrationTestCase):
+	def test_the_hr_addon_covers_every_module_that_has_an_hrms_workspace(self):
+		"""Issue 160: HRMS v16 keeps its workspaces in nine modules, not in "HR". A new HRMS module must be added to the add-on."""
+		import json
+
+		from sarathi_erp_adapter import plans
+
+		root = Path(frappe.get_app_path("hrms"))
+		modules = {json.loads(f.read_text())["module"] for f in root.glob("*/workspace/*/*.json")}
+		self.assertGreaterEqual(len(modules), 9, "the HRMS workspaces were not found")
+		self.assertEqual(modules - set(plans.ADDONS["hr_payroll"].modules), set(), "an HRMS workspace module is not hidden by the add-on")
+
 	def test_lite_and_manufacturing_are_defined_in_code_with_the_architecture_apps(self):
 		from sarathi_erp_adapter import plans
 

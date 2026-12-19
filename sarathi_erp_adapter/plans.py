@@ -43,7 +43,10 @@ PLANS: dict[str, Plan] = {
 # HR and payroll is installed only for tenants who buy it (hrms). Sales CRM, Customer Support and Team Chat are AGPL apps
 # on the suite image and are out of scope until the licence decision (story P5-10).
 ADDONS: dict[str, Addon] = {
-	"hr_payroll": Addon("hr_payroll", "HR & Payroll", "hrms", ("HR", "Payroll")),
+	# HRMS v16 has no workspace in the "HR" module: its workspaces sit in these modules (issue 160). A test compares the list with the
+	# installed HRMS, so a release that adds a module fails it.
+	"hr_payroll": Addon("hr_payroll", "HR & Payroll", "hrms", ("HR", "Payroll", "Leaves", "Recruitment", "Expenses", "Shift and Attendance",
+	                                                          "Performance", "Tax and Benefits", "Tenure", "HR Setup")),
 }
 
 
