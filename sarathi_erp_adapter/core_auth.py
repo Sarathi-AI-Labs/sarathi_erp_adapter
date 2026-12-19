@@ -99,9 +99,13 @@ def verified_claims(token: str) -> dict:
 	return claims
 
 
-def verified_user(token: str) -> str:
-	"""The enabled user named by a valid Core-to-adapter token."""
-	user = verified_claims(token)["user"]
+def verified_user(token: str, capability: str | None = None) -> str:
+	"""The enabled user named by a valid Core-to-adapter token; with `capability`, the token must also carry it (least privilege: a
+	token Core made for one purpose does not open another)."""
+	claims = verified_claims(token)
+	if capability and capability not in claims["capabilities"]:
+		raise frappe.PermissionError("not allowed")
+	user = claims["user"]
 	if not frappe.db.exists("User", {"name": user, "enabled": 1}):
 		raise frappe.PermissionError("unknown or disabled user")
 	return user
@@ -132,7 +136,7 @@ def bearer() -> str:
 @frappe.whitelist(allow_guest=True, methods=["POST"])
 def fetch_records(doctype: str, fields=None, filters=None, limit: int = 20):
 	"""Records the verified user may see. Core's token in `X-Sarathi-Core-Token`; everything else is validated here."""
-	user = verified_user(bearer())
+	user = verified_user(bearer(), "records:read")
 	frappe.set_user(user)  # the identity the adapter verified, not a name from the request
 	return list_records(doctype, fields, filters, limit)
 
