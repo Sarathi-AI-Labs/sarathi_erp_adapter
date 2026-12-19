@@ -42,7 +42,12 @@ after_migrate = "sarathi_erp_adapter.install.after_migrate"
 extend_doctype_class = {
 	"Sales Invoice": "sarathi_erp_adapter.extensions.command_marker.SarathiCommandMarkerMixin",
 }
-# doc_events = {}
+# The outbox (P4-01): one event row per change, in the same transaction as the document.
+doc_events = {
+	"Sales Invoice": {"on_submit": "sarathi_erp_adapter.outbox.invoice_submitted"},
+	"Stock Entry": {"on_submit": "sarathi_erp_adapter.outbox.stock_entry_submitted"},
+	"Work Order": {"on_update": "sarathi_erp_adapter.outbox.work_order_updated"},
+}
 
 # Scheduled jobs
 # --------------

@@ -1,0 +1,42 @@
+{
+ "doctype": "DocType",
+ "name": "Sarathi Aggregate Version",
+ "module": "Sarathi ERP Adapter",
+ "autoname": "hash",
+ "custom": 0,
+ "engine": "InnoDB",
+ "track_changes": 0,
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "fields": [
+  {
+   "fieldname": "aggregate_type",
+   "label": "Aggregate Type",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "aggregate_name",
+   "label": "Aggregate Name",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "version",
+   "label": "Version",
+   "fieldtype": "Int",
+   "reqd": 1,
+   "read_only": 1,
+   "default": "0"
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1
+  }
+ ],
+ "index_web_pages_for_search": 0
+}
