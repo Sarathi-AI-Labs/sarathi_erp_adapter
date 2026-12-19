@@ -102,7 +102,34 @@ def test_the_event_envelope_validates_with_a_translated_payload():
 	validate("EventEnvelope", env)
 
 
-def test_stock_entry_and_work_order_have_minimal_references_until_a_contract_defines_them():
-	se = tr.translate("stock_entry.submitted", {"doctype": "Stock Entry", "name": "MAT-STE-1", "modified": "2026-12-19 10:00:00", "purpose": "Material Transfer"})
-	wo = tr.translate("work_order.updated", {"doctype": "Work Order", "name": "WO-1", "production_item": "FG-1", "qty": 5, "status": "In Process"})
-	assert se["purpose"] == "Material Transfer" and wo["quantity"] == "5" and wo["item"] == "FG-1"
+def _envelope(event_type, aggregate_type, name, payload):
+	return {"event_id": "00000004-1111-4111-8111-000000000004", "event_type": event_type, "event_version": 1,
+	        "tenant": "clienta.erp.sarathiailabs.com", "aggregate_type": aggregate_type, "aggregate_name": name, "aggregate_version": 1,
+	        "occurred_at": "2026-12-18T10:15:00Z", "payload": payload}
+
+
+STOCK_ENTRY = {"doctype": "Stock Entry", "name": "MAT-STE-1", "purpose": "Material Transfer", "posting_date": "2026-12-19", "work_order": "WO-1",
+               "items": [{"item_code": "ITM-1", "qty": 5, "uom": "Nos", "s_warehouse": "Stores - AC", "t_warehouse": "WIP - AC"}]}
+WORK_ORDER = {"doctype": "Work Order", "name": "WO-1", "production_item": "FG-1", "qty": 5, "produced_qty": 2, "status": "In Process",
+              "planned_start_date": "2026-12-20 08:00:00"}
+
+
+def test_a_stock_entry_validates_against_StockEntrySummary_and_its_envelope():
+	out = tr.translate("stock_entry.submitted", STOCK_ENTRY)
+	validate("StockEntrySummary", out)
+	validate("EventEnvelope", _envelope("stock_entry.submitted", "stock_entry", "MAT-STE-1", out))
+	assert out["lines"] == [{"item_code": "ITM-1", "quantity": "5", "unit": "Nos", "from_warehouse": "Stores - AC", "to_warehouse": "WIP - AC"}]
+
+
+def test_a_work_order_validates_against_WorkOrderSummary_and_its_envelope():
+	out = tr.translate("work_order.updated", WORK_ORDER)
+	validate("WorkOrderSummary", out)
+	validate("EventEnvelope", _envelope("work_order.updated", "work_order", "WO-1", out))
+	assert (out["status"], out["quantity"], out["produced_quantity"], out["planned_start_date"]) == ("in_process", "5", "2", "2026-12-20")
+
+
+def test_a_stock_entry_without_lines_and_a_work_order_with_an_unknown_status_are_refused():
+	with pytest.raises(tr.TranslationError):
+		tr.translate("stock_entry.submitted", dict(STOCK_ENTRY, items=[]))
+	with pytest.raises(tr.TranslationError):
+		tr.translate("work_order.updated", dict(WORK_ORDER, status="Whatever"))

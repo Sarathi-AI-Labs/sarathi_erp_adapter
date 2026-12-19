@@ -59,9 +59,10 @@ class TestOutbox(IntegrationTestCase):
 		self.assertIn("sarathi_erp_adapter.outbox.work_order_updated", hooks["Work Order"]["on_update"])
 
 	def test_a_hook_writes_the_event_for_its_document(self):
-		doc = frappe._dict(doctype="Stock Entry", name=self.agg, modified="2026-12-19 10:00:00")
+		doc = frappe._dict(doctype="Stock Entry", name=self.agg, purpose="Material Transfer", posting_date="2026-12-19",
+		                   items=[frappe._dict(item_code="X-1", qty=1, uom="Nos", s_warehouse="A", t_warehouse="B")])
 		doc.as_dict = lambda: dict(doc)
 		outbox.stock_entry_submitted(doc)
 		(row,) = self.rows()
 		self.assertEqual(row.event_type, "stock_entry.submitted")
-		self.assertEqual(json.loads(row.payload)["name"], self.agg)
+		self.assertEqual(json.loads(row.payload)["entry_number"], self.agg)
