@@ -4,6 +4,7 @@ Run: bench --site <site> run-tests --app sarathi_erp_adapter --module sarathi_er
 
 import base64
 import json
+from unittest import mock
 
 import frappe
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -30,12 +31,42 @@ def make_user(email, roles):
 	return email
 
 
+def purge_fixtures(since):
+	"""Delete what the P4 tests created and committed on the shared dev site (a company's creation commits, so a rollback cannot take
+	it back; left behind, it breaks other tests that pick 'the' company or address). Called as a class cleanup."""
+	frappe.set_user("Administrator")
+	for co in frappe.get_all("Company", {"company_name": ["like", "P4%"]}, pluck="name"):
+		for n in frappe.get_all("Sales Invoice", {"company": co}, pluck="name"):
+			frappe.db.set_value("Sales Invoice", n, "docstatus", 0)  # a test sets 1 without posting; deleting needs a draft
+			frappe.delete_doc("Sales Invoice", n, force=1, ignore_permissions=True, delete_permanently=True)
+		for a in frappe.get_all("Dynamic Link", {"link_doctype": "Company", "link_name": co, "parenttype": "Address"}, pluck="parent"):
+			frappe.delete_doc("Address", a, force=1, ignore_permissions=True, delete_permanently=True)
+		frappe.delete_doc("Company", co, force=1, ignore_permissions=True, delete_permanently=True)
+	for dt in ("Sarathi Outbox Event", "Sarathi Aggregate Version", "Sarathi Token Seen"):
+		frappe.db.delete(dt, {"creation": [">=", since]})
+	for u in frappe.get_all("User", {"name": ["like", "p4%@example.com"]}, pluck="name"):
+		frappe.delete_doc("User", u, force=1, ignore_permissions=True, delete_permanently=True)
+	for dt, n in (("Item", "P414-ITEM"), ("Customer", "P414 Customer")):
+		if frappe.db.exists(dt, n):
+			frappe.delete_doc(dt, n, force=1, ignore_permissions=True, delete_permanently=True)
+	frappe.db.commit()
+
+
 class TestCoreAuth(IntegrationTestCase):
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		cls.addClassCleanup(purge_fixtures, frappe.utils.now_datetime())
+
 	def setUp(self):
 		self.adapter_priv, self.adapter_pub = pair()
 		self.core_priv, self.core_pub = pair()
 		core_auth.set_keys("adapter-t-1", self.adapter_priv, "core-t-1", self.core_pub, "http://core:8080")
 		self.addCleanup(frappe.set_user, "Administrator")
+		# verifying a token commits its id (so a replay is caught even if the request later fails); a test must not commit its fixtures
+		commit = mock.patch.object(frappe.db, "commit")
+		commit.start()
+		self.addCleanup(commit.stop)
 
 	def core_token(self, user, **kw):
 		from sarathi_erp_adapter.tests.test_core_tokens_support import forge
@@ -121,5 +152,5 @@ def _invoice(company):
 def _item():
 	code = "P414-ITEM"
 	if not frappe.db.exists("Item", code):
-		frappe.get_doc({"doctype": "Item", "item_code": code, "item_group": "All Item Groups", "stock_uom": "Nos", "is_stock_item": 0}).insert(ignore_permissions=True)
+		frappe.get_doc({"doctype": "Item", "item_code": code, "item_group": "All Item Groups", "stock_uom": "Nos", "is_stock_item": 0, "gst_hsn_code": "85044090"}).insert(ignore_permissions=True)
 	return code

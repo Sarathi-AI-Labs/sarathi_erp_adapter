@@ -3,13 +3,14 @@
 Run: bench --site <site> run-tests --app sarathi_erp_adapter --module sarathi_erp_adapter.tests.test_snapshot"""
 
 import json
+from decimal import Decimal
 from unittest import mock
 
 import frappe
 from frappe.tests import IntegrationTestCase
 
 from sarathi_erp_adapter import core_auth, reconcile, snapshot
-from sarathi_erp_adapter.tests.test_core_auth import _company, _invoice, pair
+from sarathi_erp_adapter.tests.test_core_auth import _company, _invoice, pair, purge_fixtures
 from sarathi_erp_adapter.tests.test_core_tokens_support import forge
 
 
@@ -17,6 +18,7 @@ class TestSnapshotAndReconcile(IntegrationTestCase):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
+		cls.addClassCleanup(purge_fixtures, frappe.utils.now_datetime())
 		frappe.set_user("Administrator")
 		cls.company = _company("P408 Co", "P8")
 		cls.names = []
@@ -24,11 +26,14 @@ class TestSnapshotAndReconcile(IntegrationTestCase):
 			name = _invoice(cls.company)
 			frappe.db.set_value("Sales Invoice", name, {"docstatus": 1, "grand_total": 100, "net_total": 100})
 			cls.names.append(name)
-		frappe.db.commit()
 
 	def setUp(self):
 		self.core_priv, self.core_pub = pair()
 		core_auth.set_keys("adapter-t-1", pair()[0], "core-t-1", self.core_pub, "http://core.invalid:8080")
+		# verifying a token commits its id (so a replay is caught even if the request later fails); a test must not commit its fixtures
+		commit = mock.patch.object(frappe.db, "commit")
+		commit.start()
+		self.addCleanup(commit.stop)
 
 	def tearDown(self):
 		frappe.set_user("Administrator")
@@ -80,7 +85,7 @@ class TestSnapshotAndReconcile(IntegrationTestCase):
 		last = frappe.get_last_doc("Sarathi Reconciliation Report")
 		self.assertEqual(json.loads(last.differences),
 		                 [f"invoice: count ERP {erp['invoice']['count']}, Core {erp['invoice']['count'] - 1}",
-		                  f"invoice: total ERP {erp['invoice']['total']}, Core {float(erp['invoice']['total']) - 100:g}"])
+		                  f"invoice: total ERP {erp['invoice']['total']}, Core {Decimal(erp['invoice']['total']) - 100}"])
 		self.assertTrue(frappe.db.exists("Error Log", {"method": ["like", "Sarathi reconciliation differs%"]}))
 
 	def test_a_core_that_cannot_be_asked_is_an_error_report_not_a_crash(self):

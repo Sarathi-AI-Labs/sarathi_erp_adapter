@@ -12,6 +12,8 @@ from sarathi_erp_adapter.tests.test_core_auth import pair
 
 
 class FakeQueue:
+	count = 0  # Frappe reads the queue length before it enqueues
+
 	def __init__(self):
 		self.jobs = []
 

@@ -14,6 +14,7 @@
 """
 
 import json
+import time
 from datetime import datetime
 
 import frappe
@@ -74,10 +75,12 @@ def system_token(capabilities_wanted=("events:write",)) -> str:
 
 def _seen(jti: str, exp: int) -> bool:
 	"""True when this token id was used before. Records it (and commits) otherwise."""
+	# the expiry is stored in the site's own clock (now_datetime), never the machine's: a time-zone mismatch made the clean-up
+	# below delete a fresh row and let a replayed token through
 	frappe.db.delete("Sarathi Token Seen", {"expires_at": ["<", add_to_date(now_datetime(), hours=-1)]})
 	try:
 		frappe.get_doc({"doctype": "Sarathi Token Seen", "jti": jti,
-		                "expires_at": datetime.fromtimestamp(exp)}).insert(ignore_permissions=True)
+		                "expires_at": add_to_date(now_datetime(), seconds=max(int(exp - time.time()), 0))}).insert(ignore_permissions=True)
 	except frappe.DuplicateEntryError:
 		return True
 	frappe.db.commit()
