@@ -60,6 +60,7 @@ class TestOutbox(IntegrationTestCase):
 
 	def test_a_hook_writes_the_event_for_its_document(self):
 		doc = frappe._dict(doctype="Stock Entry", name=self.agg, modified="2026-12-19 10:00:00")
+		doc.as_dict = lambda: dict(doc)
 		outbox.stock_entry_submitted(doc)
 		(row,) = self.rows()
 		self.assertEqual(row.event_type, "stock_entry.submitted")

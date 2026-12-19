@@ -44,7 +44,10 @@ extend_doctype_class = {
 }
 # The outbox (P4-01): one event row per change, in the same transaction as the document.
 doc_events = {
-	"Sales Invoice": {"on_submit": "sarathi_erp_adapter.outbox.invoice_submitted"},
+	"Sales Invoice": {
+		"on_submit": "sarathi_erp_adapter.outbox.invoice_submitted",
+		"on_cancel": "sarathi_erp_adapter.outbox.invoice_cancelled",
+	},
 	"Stock Entry": {"on_submit": "sarathi_erp_adapter.outbox.stock_entry_submitted"},
 	"Work Order": {"on_update": "sarathi_erp_adapter.outbox.work_order_updated"},
 }

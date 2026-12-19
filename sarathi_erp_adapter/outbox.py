@@ -7,7 +7,7 @@ ignore stale events) lives in `Sarathi Aggregate Version`, increased by one with
 in that same transaction: two concurrent changes of one document serialise on that row, so versions never repeat or skip.
 
 Delivery (job after commit, sweeper, retries, Dead) is story P4-04; a row starts as Pending and waits for it.
-The payload is built by `translate` (story P4-07 replaces it with the contract translators); until then it is a small summary.
+The payload is built by `translate` through the contract translators (story P4-07).
 """
 
 import hashlib
@@ -16,6 +16,8 @@ import uuid
 
 import frappe
 from frappe.utils import now_datetime
+
+from sarathi_erp_adapter import translators
 
 EVENT_VERSION = 1
 
@@ -53,8 +55,9 @@ def record_event(event_type: str, aggregate_type: str, aggregate_name: str, payl
 
 
 def translate(event_type: str, doc) -> dict:
-	"""The event payload for a document. Story P4-07 replaces this with the sarathi-contracts translators."""
-	return {"doctype": doc.doctype, "name": doc.name, "modified": str(doc.modified)}
+	"""The event payload for a document, in the contract vocabulary (translators.py, story P4-07). A document that cannot be
+	translated raises TranslationError, which aborts the document's transaction: no event is better than a wrong one."""
+	return translators.translate(event_type, doc.as_dict())
 
 
 # ---- doc_events hooks (hooks.py) ----------------------------------------------------------------------------------------
@@ -67,5 +70,6 @@ def _emit(event_type: str, aggregate_type: str):
 
 
 invoice_submitted = _emit("invoice.submitted", "invoice")
+invoice_cancelled = _emit("invoice.cancelled", "invoice")
 stock_entry_submitted = _emit("stock_entry.submitted", "stock_entry")
 work_order_updated = _emit("work_order.updated", "work_order")
