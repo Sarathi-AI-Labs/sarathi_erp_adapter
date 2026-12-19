@@ -1,0 +1,43 @@
+{
+ "doctype": "DocType",
+ "name": "Sarathi Core Settings",
+ "module": "Sarathi ERP Adapter",
+ "issingle": 1,
+ "custom": 0,
+ "engine": "InnoDB",
+ "fields": [
+  {
+   "fieldname": "core_url",
+   "label": "Core URL",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "adapter_key_id",
+   "label": "Adapter Key ID",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "adapter_private_key",
+   "label": "Adapter Private Key",
+   "fieldtype": "Password"
+  },
+  {
+   "fieldname": "core_key_id",
+   "label": "Core Key ID",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "core_public_key",
+   "label": "Core Public Key",
+   "fieldtype": "Data"
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1
+  }
+ ],
+ "index_web_pages_for_search": 0
+}

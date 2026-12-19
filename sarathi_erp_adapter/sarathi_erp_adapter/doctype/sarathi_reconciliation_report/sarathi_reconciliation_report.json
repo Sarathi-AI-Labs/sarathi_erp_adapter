@@ -1,0 +1,76 @@
+{
+ "doctype": "DocType",
+ "name": "Sarathi Reconciliation Report",
+ "module": "Sarathi ERP Adapter",
+ "autoname": "format:RECON-{#####}",
+ "naming_rule": "Expression",
+ "custom": 0,
+ "engine": "InnoDB",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "index_web_pages_for_search": 0,
+ "fields": [
+  {
+   "fieldname": "run_date",
+   "label": "Run Date",
+   "fieldtype": "Date",
+   "read_only": 1,
+   "in_list_view": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "ran_at",
+   "label": "Ran At",
+   "fieldtype": "Datetime",
+   "read_only": 1
+  },
+  {
+   "fieldname": "status",
+   "label": "Status",
+   "fieldtype": "Select",
+   "read_only": 1,
+   "options": "Clean\nDiffers\nError",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "undelivered_events",
+   "label": "Undelivered Events",
+   "fieldtype": "Int",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "differences",
+   "label": "Differences",
+   "fieldtype": "JSON",
+   "read_only": 1
+  },
+  {
+   "fieldname": "error",
+   "label": "Error",
+   "fieldtype": "Small Text",
+   "read_only": 1
+  },
+  {
+   "fieldname": "erp_totals",
+   "label": "ERP Totals",
+   "fieldtype": "JSON",
+   "read_only": 1
+  },
+  {
+   "fieldname": "core_totals",
+   "label": "Core Totals",
+   "fieldtype": "JSON",
+   "read_only": 1
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1
+  }
+ ]
+}
