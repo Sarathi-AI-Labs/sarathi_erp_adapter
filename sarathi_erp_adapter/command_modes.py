@@ -75,7 +75,7 @@ def finish_draft(doc, assignee: str) -> dict:
 	from frappe.desk.form.assign_to import add as assign
 
 	assign({"assign_to": [assignee], "doctype": doc.doctype, "name": doc.name, "description": _("Proposed by Sarathi Core: please review and approve"),
-	        "notify": 0}, ignore_permissions=True)
+	        "notify": 0})
 	return {"document_type": doc.doctype, "document_name": doc.name}
 
 
@@ -88,18 +88,25 @@ def block_command_submit(doc, method=None):
 def propose_work_order(raw: dict, claims: dict) -> dict:
 	"""workorder.propose v1: a draft Work Order for the item and quantity, assigned to the approver."""
 	p = raw["payload"]
+	try:  # only the proposal's own fields are checked here; any other error is a real failure and must not look like a bad payload
+		item_code, quantity = str(p["item_code"]), float(p["quantity"])
+		if quantity <= 0:
+			raise ValueError("quantity")
+	except (KeyError, ValueError, TypeError):
+		raise command_rules.Rejected("bad_payload", "the proposal needs an item_code and a positive quantity") from None
 	frappe.flags.in_sarathi_command = True
 	try:
 		user = run_as(raw, claims)
-		wo = frappe.get_doc({"doctype": "Work Order", "production_item": p["item_code"], "qty": float(p["quantity"]),
-		                     "bom_no": p.get("bom"), "fg_warehouse": p.get("warehouse"),
+		bom = p.get("bom") or frappe.db.get_value("BOM", {"item": item_code, "is_default": 1, "is_active": 1, "docstatus": 1})
+		if not bom:
+			raise command_rules.Rejected("no_bom", "the item has no default BOM and the proposal named none")
+		wo = frappe.get_doc({"doctype": "Work Order", "production_item": item_code, "qty": quantity,
+		                     "bom_no": bom, "fg_warehouse": p.get("warehouse"),
 		                     "planned_start_date": p.get("planned_start"), "expected_delivery_date": p.get("planned_end"),
 		                     "company": frappe.defaults.get_defaults().get("company") or frappe.db.get_single_value("Global Defaults", "default_company")})
 		wo.flags.sarathi_actor = user
 		wo.insert()  # permissions of the running user apply: a user who may not create Work Orders is refused here
 		return finish_draft(wo, approver())
-	except (KeyError, ValueError, TypeError) as exc:
-		raise command_rules.Rejected("bad_payload", f"the proposal is incomplete or invalid ({type(exc).__name__})") from None
 	finally:
 		frappe.flags.in_sarathi_command = False
 		frappe.set_user("Administrator")  # the endpoint is allow_guest: put the session back before the log is written

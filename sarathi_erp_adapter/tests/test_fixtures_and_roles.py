@@ -105,9 +105,15 @@ class TestRoles(IntegrationTestCase):
 	def test_the_automation_role_exists_without_desk_access_and_without_permissions(self):
 		role = frappe.get_doc("Role", ROLE)
 		self.assertEqual((role.desk_access, role.disabled), (0, 0))
-		# Least privilege: the role starts with no permissions; each command that needs one grants it explicitly.
-		self.assertEqual(frappe.db.count("Custom DocPerm", {"role": ROLE}), 0)
+		# Least privilege: the role has no permissions of its own; the only ones are the grants service_user.GRANTS lists, as Custom DocPerm.
+		from sarathi_erp_adapter import service_user
+
 		self.assertEqual(frappe.db.count("DocPerm", {"role": ROLE}), 0)
+		rows = frappe.get_all("Custom DocPerm", {"role": ROLE}, ["parent", "read", "write", "create", "delete", "submit", "cancel", "amend"])
+		self.assertEqual({r.parent for r in rows}, set(service_user.GRANTS))
+		for r in rows:
+			given = {right for right in ("read", "write", "create", "delete", "submit", "cancel", "amend") if r[right]}
+			self.assertEqual(given, set(service_user.GRANTS[r.parent]))
 
 	def test_applying_twice_changes_nothing(self):
 		from sarathi_erp_adapter import roles

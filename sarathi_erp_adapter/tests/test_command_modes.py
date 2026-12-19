@@ -16,7 +16,7 @@ from sarathi_erp_adapter import (
 	core_tokens,
 	service_user,
 )
-from sarathi_erp_adapter.tests.test_core_auth import make_user, pair
+from sarathi_erp_adapter.tests.test_core_auth import make_user, pair, purge_fixtures
 
 
 def cmd(mode, ref=None, ctype="workorder.propose", **payload):
@@ -28,11 +28,30 @@ def cmd(mode, ref=None, ctype="workorder.propose", **payload):
 
 
 class TestCommandModes(IntegrationTestCase):
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		cls.addClassCleanup(purge_fixtures, frappe.utils.now_datetime())
+
 	def setUp(self):
 		self.priv, self.pub = pair()
 		core_auth.set_keys("adapter-t-1", self.priv, "core-t-1", pair()[1], "http://core.invalid")
 		service_user.apply()
 		self.addCleanup(frappe.set_user, "Administrator")
+		for code in ("P414-ITEM", "P414-RAW"):
+			if not frappe.db.exists("Item", code):
+				frappe.get_doc({"doctype": "Item", "item_code": code, "item_group": "All Item Groups", "stock_uom": "Nos",
+				                "is_stock_item": 1, "gst_hsn_code": "85044090"}).insert(ignore_permissions=True)
+		self.make_bom()
+
+	def make_bom(self, item="P414-ITEM"):
+		if frappe.db.exists("BOM", {"item": item, "is_default": 1, "docstatus": 1}):
+			return
+		company = frappe.db.get_single_value("Global Defaults", "default_company")
+		bom = frappe.get_doc({"doctype": "BOM", "item": item, "quantity": 1, "company": company, "is_default": 1, "is_active": 1,
+		                      "items": [{"item_code": "P414-RAW", "qty": 1, "rate": 10, "uom": "Nos"}]})
+		bom.insert(ignore_permissions=True)
+		bom.submit()
 
 	def ref(self, user):
 		return core_tokens.sign(self.priv, "adapter-t-1", frappe.local.site, user, [])
@@ -120,3 +139,12 @@ class TestCommandModes(IntegrationTestCase):
 	def test_every_command_type_creates_a_document_type_the_policy_knows(self):
 		for ctype in command_rules.SUPPORTED:
 			self.assertTrue(command_policy.covered("Work Order") if ctype == "workorder.propose" else False, ctype)
+
+	def test_an_item_without_a_default_bom_is_rejected_not_half_created(self):
+		frappe.get_doc({"doctype": "Item", "item_code": "P414-NOBOM", "item_group": "All Item Groups", "stock_uom": "Nos",
+		                "is_stock_item": 1, "gst_hsn_code": "85044090"}).insert(ignore_permissions=True)
+		maker = make_user("p411.nobom@example.com", ["Manufacturing User"])
+		raw = cmd("user_initiated", self.ref(maker), item_code="P414-NOBOM")
+		with mock.patch.object(command_modes, "approver", return_value="Administrator"), self.assertRaises(command_rules.Rejected) as e:
+			command_modes.propose_work_order(raw, {"user": maker, "capabilities": ["commands:run"]})
+		self.assertEqual(e.exception.code, "no_bom")
