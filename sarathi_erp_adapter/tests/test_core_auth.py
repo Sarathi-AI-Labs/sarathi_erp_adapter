@@ -92,7 +92,7 @@ class TestCoreAuth(IntegrationTestCase):
 		for u in (stock, boss):
 			frappe.set_user(u)
 			out[u] = core_auth.issue_token()
-		self.assertEqual(out[stock]["capabilities"], ["forecasting:read", "planning:read"])
+		self.assertEqual(out[stock]["capabilities"], ["agents:read", "forecasting:read", "planning:read"])  # agents:read: every Desk User may ask the assistant
 		self.assertIn("settings:read", out[boss]["capabilities"])
 		claims = json.loads(core_tokens._unb64(out[stock]["token"].split(".")[1]))
 		self.assertEqual((claims["user"], claims["tenant"]), (stock, frappe.local.site))
