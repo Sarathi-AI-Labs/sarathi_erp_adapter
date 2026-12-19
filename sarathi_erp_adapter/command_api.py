@@ -28,6 +28,9 @@ def register(command_type: str, version: int, handler) -> None:
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])
 def run():
+	from sarathi_erp_adapter import command_modes
+
+	command_modes.install()
 	claims = core_auth.verified_claims(core_auth.bearer())
 	if "commands:run" not in claims["capabilities"]:
 		raise frappe.PermissionError("not allowed")

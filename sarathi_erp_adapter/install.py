@@ -8,11 +8,12 @@ Fields (P1-08), roles (P1-10), the plan (P1-11) and Print Settings (P1-13).
 
 def setup() -> None:
 	"""Bring a site's Sarathi configuration to the state this version of the adapter expects."""
-	from sarathi_erp_adapter import branding, custom_fields, plans, print_settings, roles
+	from sarathi_erp_adapter import branding, custom_fields, plans, print_settings, roles, service_user
 
 	branding.apply()
 	custom_fields.apply()
 	roles.apply()
+	service_user.apply()  # needs the role above (P4-12)
 	plans.apply()
 	print_settings.apply()
 

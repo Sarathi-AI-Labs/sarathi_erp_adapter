@@ -130,3 +130,37 @@ def _shape(c: dict, header_kid: str) -> None:
 	      and all(isinstance(x, str) and _CAPABILITY.match(x) for x in c["capabilities"]))
 	if not ok:
 		raise TokenError("claims")
+
+
+def verify_own(token: str, private_key_b64: str, expected_tenant: str, now=None) -> dict:
+	"""The user's signed request reference (story P4-11): a token THIS adapter signed earlier (iss adapter, aud core) that comes back
+	inside a command. Checked against the public half of our own key; not replay-checked, because the command's own idempotency key
+	already makes the command run once and the reference is only an identity proof. Raises TokenError."""
+	if not isinstance(token, str) or len(token.encode()) > MAX_TOKEN_BYTES or token.count(".") != 2:
+		raise TokenError("malformed")
+	try:
+		header = json.loads(_unb64(token.split(".")[0]))
+		claims = json.loads(_unb64(token.split(".")[1]))
+		signature = _unb64(token.split(".")[2])
+	except (ValueError, binascii.Error):
+		raise TokenError("malformed") from None
+	if not isinstance(header, dict) or not isinstance(claims, dict):
+		raise TokenError("malformed")
+	if header.get("alg") != "EdDSA":
+		raise TokenError("algorithm")
+	public = Ed25519PrivateKey.from_private_bytes(_raw(private_key_b64, "private")).public_key()
+	try:
+		public.verify(signature, ".".join(token.split(".")[:2]).encode())
+	except InvalidSignature:
+		raise TokenError("signature") from None
+	_shape(claims, header.get("kid"))
+	if claims["iss"] != ADAPTER or claims["aud"] != CORE:
+		raise TokenError("audience")
+	if claims["tenant"] != expected_tenant:
+		raise TokenError("tenant")
+	t = int(time.time() if now is None else now)
+	if claims["exp"] - claims["iat"] > MAX_TOKEN_SECONDS or claims["exp"] <= claims["iat"]:
+		raise TokenError("lifetime")
+	if t > claims["exp"] + CLOCK_SKEW_SECONDS:
+		raise TokenError("expired")
+	return claims
