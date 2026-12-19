@@ -35,7 +35,13 @@ def purge_fixtures(since):
 	"""Delete what the P4 tests created and committed on the shared dev site (a company's creation commits, so a rollback cannot take
 	it back; left behind, it breaks other tests that pick 'the' company or address). Called as a class cleanup."""
 	frappe.set_user("Administrator")
-	for co in frappe.get_all("Company", {"company_name": ["like", "P4%"]}, pluck="name"):
+	companies = frappe.get_all("Company", {"company_name": ["like", "P4%"]}, pluck="name")
+	companies += frappe.get_all("Company", {"company_name": "P508 Co"}, pluck="name")
+	boms = frappe.get_all("BOM", {"company": ["in", companies or [""]]}, pluck="name") + frappe.get_all("BOM", {"item": ["like", "P414-%"]}, pluck="name")
+	for bom in dict.fromkeys(boms):  # a BOM blocks deleting its company, so these go first
+		frappe.db.set_value("BOM", bom, "docstatus", 2)
+		frappe.delete_doc("BOM", bom, force=1, ignore_permissions=True, delete_permanently=True)
+	for co in companies:
 		for n in frappe.get_all("Sales Invoice", {"company": co}, pluck="name"):
 			frappe.db.set_value("Sales Invoice", n, "docstatus", 0)  # a test sets 1 without posting; deleting needs a draft
 			frappe.delete_doc("Sales Invoice", n, force=1, ignore_permissions=True, delete_permanently=True)
@@ -48,11 +54,11 @@ def purge_fixtures(since):
 	for dt in ("Sarathi Outbox Event", "Sarathi Aggregate Version", "Sarathi Token Seen", "Sarathi Command Log"):
 		if frappe.db.table_exists(dt):
 			frappe.db.delete(dt, {"creation": [">=", since]})
-	for u in frappe.get_all("User", {"name": ["like", "p4%@example.com"]}, pluck="name"):
+	frappe.db.delete("User Permission", {"user": ["like", "p508.%"]})
+	users = frappe.get_all("User", {"name": ["like", "p4%@example.com"]}, pluck="name")
+	users += frappe.get_all("User", {"name": ["like", "p508.%@example.com"]}, pluck="name")
+	for u in users:
 		frappe.delete_doc("User", u, force=1, ignore_permissions=True, delete_permanently=True)
-	for bom in frappe.get_all("BOM", {"item": ["like", "P414-%"]}, pluck="name"):
-		frappe.db.set_value("BOM", bom, "docstatus", 2)
-		frappe.delete_doc("BOM", bom, force=1, ignore_permissions=True, delete_permanently=True)
 	for dt, n in (("Item", "P414-ITEM"), ("Item", "P414-RAW"), ("Item", "P414-NOBOM"), ("Customer", "P414 Customer")):
 		if frappe.db.exists(dt, n):
 			frappe.delete_doc(dt, n, force=1, ignore_permissions=True, delete_permanently=True)
