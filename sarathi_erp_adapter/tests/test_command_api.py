@@ -22,6 +22,14 @@ def command(**kw):
 	return c
 
 
+class TestBodyLimits(IntegrationTestCase):
+	def test_an_oversized_or_unparseable_body_is_refused_before_anything_is_stored(self):
+		self.assertEqual(command_api.parse_body(b"x" * (command_api.MAX_BODY_BYTES + 1)), (None, (413, "the command is too large")))
+		self.assertEqual(command_api.parse_body(b"{not json")[1][0], 400)
+		self.assertEqual(command_api.parse_body(b'{"a": 1}'), ({"a": 1}, None))
+		self.assertEqual(command_api.parse_body(b""), (None, None))  # empty reads as null, which the caller then rejects as a bad command
+
+
 class TestCommandApi(IntegrationTestCase):
 	def setUp(self):
 		self.saved = dict(command_api.HANDLERS)

@@ -119,6 +119,12 @@ class TestCoreAuth(IntegrationTestCase):
 		with self.assertRaises(frappe.PermissionError):
 			core_auth.issue_token()
 
+	def test_fetching_records_needs_the_records_capability_not_just_any_core_token(self):
+		user = make_user("p414.cap@example.com", ["Stock User"])
+		with self.assertRaises(frappe.PermissionError):  # a token Core made for forecasting does not open a person's records
+			core_auth.verified_user(self.core_token(user, caps=("forecasting:read",)), "records:read")
+		self.assertEqual(core_auth.verified_user(self.core_token(user, caps=("records:read",)), "records:read"), user)
+
 	def test_a_replayed_core_token_is_refused(self):
 		user = make_user("p414.replay@example.com", ["Stock User"])
 		token = self.core_token(user)

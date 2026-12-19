@@ -17,6 +17,8 @@ import frappe
 from sarathi_erp_adapter import command_rules as rules
 from sarathi_erp_adapter import core_auth
 
+MAX_BODY_BYTES = 256 * 1024  # a command is a small JSON object; the whole body is stored in the log, so it is capped before it is parsed
+
 HANDLERS: dict[tuple[str, int], object] = {}
 LOG = "Sarathi Command Log"
 
@@ -34,15 +36,24 @@ def run():
 	claims = core_auth.verified_claims(core_auth.bearer())
 	if "commands:run" not in claims["capabilities"]:
 		raise frappe.PermissionError("not allowed")
-	try:
-		raw = json.loads(frappe.request.get_data() or b"null")
-	except ValueError:
-		frappe.local.response["http_status_code"] = 400
-		return {"error": "the body is not JSON"}
+	raw, problem = parse_body(frappe.request.get_data())
+	if problem:
+		frappe.local.response["http_status_code"] = problem[0]
+		return {"error": problem[1]}
 	if rules.command_id(raw) is None:
 		frappe.local.response["http_status_code"] = 400
 		return {"error": "command_id is missing or not a UUID"}
 	return execute(raw, claims)
+
+
+def parse_body(data: bytes) -> tuple[object, tuple[int, str] | None]:
+	"""The command body as JSON, or (None, (http status, message)) when it is too large or not JSON."""
+	if len(data or b"") > MAX_BODY_BYTES:
+		return None, (413, "the command is too large")
+	try:
+		return json.loads(data or b"null"), None
+	except ValueError:
+		return None, (400, "the body is not JSON")
 
 
 def _stored(command_id: str) -> dict | None:
