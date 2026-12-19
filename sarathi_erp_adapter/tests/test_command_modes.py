@@ -27,6 +27,12 @@ def cmd(mode, ref=None, ctype="workorder.propose", **payload):
 	return c
 
 
+
+def settings(values):
+	"""Pretend the site files hold `values` (what `command_modes.site_setting` reads)."""
+	return mock.patch.object(command_modes, "site_setting", side_effect=lambda key, default=None: values.get(key, default))
+
+
 class TestCommandModes(IntegrationTestCase):
 	@classmethod
 	def setUpClass(cls):
@@ -69,20 +75,30 @@ class TestCommandModes(IntegrationTestCase):
 		self.assertFalse(frappe.has_permission("Work Order", "submit", user=name))
 		self.assertFalse(frappe.has_permission("Sales Invoice", "read", user=name))
 
+	def test_the_allowlist_and_approver_are_read_from_the_site_files_now_not_from_the_60_second_cache(self):
+		from frappe.installer import update_site_config
+
+		self.addCleanup(update_site_config, "sarathi_p601_probe", None)
+		frappe.local.conf["sarathi_p601_probe"] = "stale"  # what a long-lived web process holds after the file changed
+		update_site_config("sarathi_p601_probe", "fresh")
+		self.assertEqual(command_modes.site_setting("sarathi_p601_probe"), "fresh")
+		self.assertIsNone(command_modes.site_setting("sarathi_p601_nothing"))
+		frappe.local.conf.pop("sarathi_p601_probe", None)
+
 	def test_an_autonomous_command_off_the_allowlist_is_refused(self):
 		claims = {"user": command_policy.service_user(frappe.local.site), "capabilities": ["commands:run"]}
-		with mock.patch.dict(frappe.conf, {"sarathi_autonomous_commands": []}), self.assertRaises(command_rules.Rejected) as e:
+		with settings({"sarathi_autonomous_commands": []}), self.assertRaises(command_rules.Rejected) as e:
 			command_modes.run_as(cmd("autonomous"), claims)
 		self.assertEqual(e.exception.code, "not_allowed")
 
 	def test_an_autonomous_command_must_come_from_the_service_user_not_a_person(self):
-		with mock.patch.dict(frappe.conf, {"sarathi_autonomous_commands": ["workorder.propose"]}), self.assertRaises(command_rules.Rejected) as e:
+		with settings({"sarathi_autonomous_commands": ["workorder.propose"]}), self.assertRaises(command_rules.Rejected) as e:
 			command_modes.run_as(cmd("autonomous"), {"user": "Administrator", "capabilities": ["commands:run"]})
 		self.assertEqual(e.exception.code, "bad_actor")
 
 	def test_an_allowlisted_autonomous_command_runs_as_the_service_user(self):
 		name = command_policy.service_user(frappe.local.site)
-		with mock.patch.dict(frappe.conf, {"sarathi_autonomous_commands": ["workorder.propose"]}):
+		with settings({"sarathi_autonomous_commands": ["workorder.propose"]}):
 			self.assertEqual(command_modes.run_as(cmd("autonomous"), {"user": name, "capabilities": []}), name)
 		self.assertEqual(frappe.session.user, name)
 
@@ -119,7 +135,7 @@ class TestCommandModes(IntegrationTestCase):
 		frappe.get_doc({"doctype": "User Permission", "user": maker, "allow": "Company", "for_value": other}).insert(ignore_permissions=True)
 		frappe.clear_cache(user=maker)
 		before = frappe.db.count("Work Order")
-		with mock.patch.dict(frappe.conf, {"sarathi_approver": boss}), self.assertRaises(frappe.PermissionError):
+		with settings({"sarathi_approver": boss}), self.assertRaises(frappe.PermissionError):
 			command_modes.propose_work_order(cmd("user_initiated", self.ref(maker)), {"user": maker, "capabilities": ["commands:run"]})
 		frappe.db.rollback()
 		self.assertEqual(frappe.db.count("Work Order"), before)
@@ -127,7 +143,7 @@ class TestCommandModes(IntegrationTestCase):
 	def test_a_permitted_user_gets_a_draft_work_order_assigned_to_the_approver(self):
 		boss = make_user("p411.boss@example.com", ["Manufacturing Manager"])
 		maker = make_user("p411.maker@example.com", ["Manufacturing User"])
-		with mock.patch.dict(frappe.conf, {"sarathi_approver": boss}):
+		with settings({"sarathi_approver": boss}):
 			out = command_modes.propose_work_order(cmd("user_initiated", self.ref(maker)), {"user": maker, "capabilities": ["commands:run"]})
 		self.assertEqual(out["document_type"], "Work Order")
 		self.assertEqual(frappe.db.get_value("Work Order", out["document_name"], "docstatus"), 0)

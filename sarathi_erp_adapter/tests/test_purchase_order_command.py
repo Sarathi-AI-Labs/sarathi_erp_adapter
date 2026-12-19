@@ -12,6 +12,7 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, getdate, nowdate
 
 from sarathi_erp_adapter import command_modes, command_policy, command_rules, core_auth, demand, service_user
+from sarathi_erp_adapter.tests.test_command_modes import settings
 from sarathi_erp_adapter.tests.test_core_auth import make_user, pair, purge_fixtures
 
 ITEM, ITEM2, SUPPLIER = "P507-ITEM", "P507-ITEM2", "P507-SUPPLIER"
@@ -70,7 +71,7 @@ class TestPurchaseOrderCommand(IntegrationTestCase):
 		self.boss = make_user("p507.buyer@example.com", ["Purchase Manager", "Purchase User"])
 
 	def run_command(self, raw):
-		with mock.patch.dict(frappe.conf, {"sarathi_autonomous_commands": ["purchase_order.propose"], "sarathi_approver": self.boss}):
+		with settings({"sarathi_autonomous_commands": ["purchase_order.propose"], "sarathi_approver": self.boss}):
 			return command_modes.propose_purchase_order(raw, self.claims)
 
 	def test_the_command_type_is_supported_and_the_policy_covers_what_it_creates(self):
@@ -121,12 +122,12 @@ class TestPurchaseOrderCommand(IntegrationTestCase):
 			self.assertEqual(e.exception.code, "bad_payload", bad)
 
 	def test_the_command_is_off_unless_the_tenant_allowlists_it(self):
-		with mock.patch.dict(frappe.conf, {"sarathi_autonomous_commands": [], "sarathi_approver": self.boss}), self.assertRaises(command_rules.Rejected) as e:
+		with settings({"sarathi_autonomous_commands": [], "sarathi_approver": self.boss}), self.assertRaises(command_rules.Rejected) as e:
 			command_modes.propose_purchase_order(cmd(), self.claims)
 		self.assertEqual(e.exception.code, "not_allowed")
 
 	def test_the_approver_for_a_purchase_order_is_a_purchase_manager_when_none_is_named(self):
-		with mock.patch.dict(frappe.conf, {"sarathi_approver": None}):
+		with settings({"sarathi_approver": None}):
 			self.assertEqual(command_modes.approver("Purchase Manager"), self.boss)
 			self.assertEqual(command_modes.approver(), command_modes.approver(command_modes.APPROVER_ROLE))
 

@@ -20,6 +20,12 @@ APPROVER_ROLE = "Manufacturing Manager"
 PURCHASE_APPROVER_ROLE = "Purchase Manager"
 
 
+
+def site_setting(key, default=None):
+	"""A site setting read from the files NOW. `frappe.conf` is cached per process for 60 seconds, so a removed allowlist entry or a changed
+	approver would keep working for up to a minute; these two are security controls and must apply on the next command."""
+	return frappe.get_site_config().get(key, default)
+
 def service_user() -> str:
 	return command_policy.service_user(frappe.local.site)
 
@@ -35,7 +41,7 @@ def _own_private_key() -> str:
 def run_as(raw: dict, claims: dict):
 	"""The user a command runs as, verified: returns the user name and switches the session to it."""
 	if raw["mode"] == "autonomous":
-		allowlist = frappe.conf.get("sarathi_autonomous_commands") or []
+		allowlist = site_setting("sarathi_autonomous_commands") or []
 		if not command_policy.autonomous_allowed(raw["command_type"], allowlist):
 			raise command_rules.Rejected("not_allowed", "this command type is not on the tenant's allowlist")
 		if claims["user"] != service_user():
@@ -58,7 +64,7 @@ def run_as(raw: dict, claims: dict):
 
 
 def approver(role: str = APPROVER_ROLE) -> str:
-	named = frappe.conf.get("sarathi_approver")
+	named = site_setting("sarathi_approver")
 	if named and frappe.db.exists("User", {"name": named, "enabled": 1}):
 		return named
 	rows = frappe.db.sql("""SELECT u.name FROM `tabUser` u JOIN `tabHas Role` r ON r.parent = u.name AND r.role = %s
