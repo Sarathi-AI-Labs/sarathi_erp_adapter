@@ -6,7 +6,7 @@ committed document always has its event and a rolled-back one leaves none. The a
 ignore stale events) lives in `Sarathi Aggregate Version`, increased by one with a single `INSERT ... ON DUPLICATE KEY UPDATE`
 in that same transaction: two concurrent changes of one document serialise on that row, so versions never repeat or skip.
 
-Delivery (job after commit, sweeper, retries, Dead) is story P4-04; a row starts as Pending and waits for it.
+The hooks queue the send job after commit (delivery.py, P4-02); sweeper, retries and Dead are story P4-04. A row starts as Pending.
 The payload is built by `translate` through the contract translators (story P4-07).
 """
 
@@ -17,7 +17,7 @@ import uuid
 import frappe
 from frappe.utils import now_datetime
 
-from sarathi_erp_adapter import translators
+from sarathi_erp_adapter import delivery, translators
 
 EVENT_VERSION = 1
 
@@ -64,7 +64,8 @@ def translate(event_type: str, doc) -> dict:
 
 def _emit(event_type: str, aggregate_type: str):
 	def hook(doc, method=None):
-		record_event(event_type, aggregate_type, doc.name, translate(event_type, doc))
+		event_id = record_event(event_type, aggregate_type, doc.name, translate(event_type, doc))
+		delivery.enqueue_send(event_id)
 	hook.__name__ = f"emit_{event_type.replace('.', '_')}"
 	return hook
 
