@@ -176,4 +176,5 @@ def test_unknown_roles_give_nothing_and_every_name_is_a_valid_capability():
 	assert cap.derive({"Guest", "Nobody"}, False) == []
 	for caps in cap.ROLE_CAPABILITIES.values():
 		assert all(tk._CAPABILITY.match(c) for c in caps)
-	assert cap.SYSTEM_CAPABILITIES == ("events:write",) and not any("events:write" in c for c in cap.ROLE_CAPABILITIES.values())
+	assert cap.SYSTEM_CAPABILITIES == ("events:write", "reconcile:read")
+	assert not any(set(cap.SYSTEM_CAPABILITIES + cap.SERVICE_CAPABILITIES) & set(c) for c in cap.ROLE_CAPABILITIES.values())

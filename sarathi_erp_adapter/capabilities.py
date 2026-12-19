@@ -23,7 +23,8 @@ ROLE_CAPABILITIES: dict[str, tuple[str, ...]] = {
 }
 
 SYSTEM_USER = "sarathi-adapter"
-SYSTEM_CAPABILITIES = ("events:write",)  # tokens for event posts: issued by server code only, never by an endpoint
+SYSTEM_CAPABILITIES = ("events:write", "reconcile:read")  # tokens for the adapter's own calls: server code only, never an endpoint
+SERVICE_CAPABILITIES = ("snapshot:read",)  # what Core's service user presents to the adapter
 
 
 def derive(roles, restricted: bool) -> list[str]:

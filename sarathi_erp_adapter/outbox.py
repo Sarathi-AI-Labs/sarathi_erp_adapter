@@ -41,6 +41,21 @@ def next_version(aggregate_type: str, aggregate_name: str) -> int:
 	return int(frappe.db.get_value("Sarathi Aggregate Version", _key(aggregate_type, aggregate_name), "version"))
 
 
+def current_version(aggregate_type: str, aggregate_name: str) -> int:
+	"""The aggregate's counter, creating it at 1 for a document that existed before the outbox did (so a snapshot row always has
+	a version, and every later event is higher). Does not change an existing counter."""
+	now = now_datetime()
+	frappe.db.sql(
+		"""INSERT INTO `tabSarathi Aggregate Version`
+		(name, creation, modified, modified_by, owner, docstatus, idx, aggregate_type, aggregate_name, version)
+		VALUES (%(name)s, %(now)s, %(now)s, %(user)s, %(user)s, 0, 0, %(type)s, %(agg)s, 1)
+		ON DUPLICATE KEY UPDATE version = version""",
+		{"name": _key(aggregate_type, aggregate_name), "now": now, "user": frappe.session.user,
+		 "type": aggregate_type, "agg": aggregate_name},
+	)
+	return int(frappe.db.get_value("Sarathi Aggregate Version", _key(aggregate_type, aggregate_name), "version"))
+
+
 def record_event(event_type: str, aggregate_type: str, aggregate_name: str, payload: dict) -> str:
 	"""Write the aggregate version and the Pending outbox row; return the event id. Never commits."""
 	version = next_version(aggregate_type, aggregate_name)

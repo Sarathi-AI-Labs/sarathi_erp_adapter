@@ -65,8 +65,11 @@ def issue_token() -> dict:
 	return {"token": _sign(user, caps), "expires_in": core_tokens.MAX_TOKEN_SECONDS, "capabilities": caps}
 
 
-def system_token() -> str:
-	return _sign(capabilities.SYSTEM_USER, capabilities.SYSTEM_CAPABILITIES)
+def system_token(capabilities_wanted=("events:write",)) -> str:
+	"""A token for the fixed adapter user with only the named system capabilities (default: posting events)."""
+	if not set(capabilities_wanted) <= set(capabilities.SYSTEM_CAPABILITIES):
+		raise ValueError("not a system capability")
+	return _sign(capabilities.SYSTEM_USER, list(capabilities_wanted))
 
 
 def _seen(jti: str, exp: int) -> bool:
@@ -81,8 +84,8 @@ def _seen(jti: str, exp: int) -> bool:
 	return False
 
 
-def verified_user(token: str) -> str:
-	"""The user named by a valid Core-to-adapter token; raises PermissionError otherwise (the reason code, never the token)."""
+def verified_claims(token: str) -> dict:
+	"""The claims of a valid Core-to-adapter token; raises PermissionError otherwise (the reason code, never the token)."""
 	doc = _settings()
 	if not doc.core_key_id or not doc.core_public_key:
 		raise frappe.PermissionError("no Core key on this site")
@@ -90,13 +93,26 @@ def verified_user(token: str) -> str:
 		claims = core_tokens.verify(token, {doc.core_key_id: doc.core_public_key}, _seen, frappe.local.site)
 	except core_tokens.TokenError as exc:
 		raise frappe.PermissionError(f"token rejected: {exc.code}") from None
-	user = claims["user"]
+	return claims
+
+
+def verified_user(token: str) -> str:
+	"""The enabled user named by a valid Core-to-adapter token."""
+	user = verified_claims(token)["user"]
 	if not frappe.db.exists("User", {"name": user, "enabled": 1}):
 		raise frappe.PermissionError("unknown or disabled user")
 	return user
 
 
-def _bearer() -> str:
+def require_service(token: str, capability: str) -> None:
+	"""For tenant-wide reads (snapshot, replay, totals): the token must carry `capability` and name Core's own service user
+	`sarathi-core@<site>` (section 5.4). A person's token never opens these."""
+	claims = verified_claims(token)
+	if capability not in claims["capabilities"] or claims["user"] != f"sarathi-core@{frappe.local.site}":
+		raise frappe.PermissionError("not allowed")
+
+
+def bearer() -> str:
 	header = frappe.get_request_header("Authorization") or ""
 	return header[7:].strip() if header[:7].lower() == "bearer " else ""
 
@@ -104,7 +120,7 @@ def _bearer() -> str:
 @frappe.whitelist(allow_guest=True, methods=["POST"])
 def fetch_records(doctype: str, fields=None, filters=None, limit: int = 20):
 	"""Records the verified user may see. Core's token in `Authorization: Bearer`; everything else is validated here."""
-	user = verified_user(_bearer())
+	user = verified_user(bearer())
 	frappe.set_user(user)  # the identity the adapter verified, not a name from the request
 	return list_records(doctype, fields, filters, limit)
 
