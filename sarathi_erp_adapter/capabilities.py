@@ -24,7 +24,7 @@ ROLE_CAPABILITIES: dict[str, tuple[str, ...]] = {
 }
 
 SYSTEM_USER = "sarathi-adapter"
-SYSTEM_CAPABILITIES = ("events:write", "reconcile:read")  # tokens for the adapter's own calls: server code only, never an endpoint
+SYSTEM_CAPABILITIES = ("events:write", "reconcile:read", "ai:read")  # ai:read: the monitoring probe reads the AI budget (issue 212). Tokens for the adapter's own calls: server code only, never an endpoint
 SERVICE_CAPABILITIES = ("snapshot:read",)  # what Core's service user presents to the adapter
 
 

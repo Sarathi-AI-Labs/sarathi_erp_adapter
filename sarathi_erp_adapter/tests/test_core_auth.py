@@ -125,6 +125,12 @@ class TestCoreAuth(IntegrationTestCase):
 			core_auth.verified_user(self.core_token(user, caps=("forecasting:read",)), "records:read")
 		self.assertEqual(core_auth.verified_user(self.core_token(user, caps=("records:read",)), "records:read"), user)
 
+	def test_a_system_token_may_carry_ai_read_for_monitoring_but_not_an_arbitrary_capability(self):
+		claims = json.loads(core_tokens._unb64(core_auth.system_token(("ai:read",)).split(".")[1]))
+		self.assertEqual((claims["user"], claims["capabilities"]), ("sarathi-adapter", ["ai:read"]))
+		with self.assertRaises(ValueError):
+			core_auth.system_token(("settings:read",))
+
 	def test_a_replayed_core_token_is_refused(self):
 		user = make_user("p414.replay@example.com", ["Stock User"])
 		token = self.core_token(user)
