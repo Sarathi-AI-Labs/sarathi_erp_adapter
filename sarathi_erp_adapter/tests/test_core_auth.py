@@ -42,11 +42,18 @@ def purge_fixtures(since):
 		for a in frappe.get_all("Dynamic Link", {"link_doctype": "Company", "link_name": co, "parenttype": "Address"}, pluck="parent"):
 			frappe.delete_doc("Address", a, force=1, ignore_permissions=True, delete_permanently=True)
 		frappe.delete_doc("Company", co, force=1, ignore_permissions=True, delete_permanently=True)
-	for dt in ("Sarathi Outbox Event", "Sarathi Aggregate Version", "Sarathi Token Seen"):
-		frappe.db.delete(dt, {"creation": [">=", since]})
+	for wo in frappe.get_all("Work Order", {"production_item": "P414-ITEM"}, pluck="name"):
+		frappe.db.delete("ToDo", {"reference_type": "Work Order", "reference_name": wo})
+		frappe.delete_doc("Work Order", wo, force=1, ignore_permissions=True, delete_permanently=True)
+	for dt in ("Sarathi Outbox Event", "Sarathi Aggregate Version", "Sarathi Token Seen", "Sarathi Command Log"):
+		if frappe.db.table_exists(dt):
+			frappe.db.delete(dt, {"creation": [">=", since]})
 	for u in frappe.get_all("User", {"name": ["like", "p4%@example.com"]}, pluck="name"):
 		frappe.delete_doc("User", u, force=1, ignore_permissions=True, delete_permanently=True)
-	for dt, n in (("Item", "P414-ITEM"), ("Customer", "P414 Customer")):
+	for bom in frappe.get_all("BOM", {"item": ["like", "P414-%"]}, pluck="name"):
+		frappe.db.set_value("BOM", bom, "docstatus", 2)
+		frappe.delete_doc("BOM", bom, force=1, ignore_permissions=True, delete_permanently=True)
+	for dt, n in (("Item", "P414-ITEM"), ("Item", "P414-RAW"), ("Item", "P414-NOBOM"), ("Customer", "P414 Customer")):
 		if frappe.db.exists(dt, n):
 			frappe.delete_doc(dt, n, force=1, ignore_permissions=True, delete_permanently=True)
 	frappe.db.commit()
