@@ -6,9 +6,7 @@ function of the document's `as_dict()` data: it imports nothing from Frappe, so 
 JSON Schemas of sarathi-contracts (`tests/test_translators.py`). Money and quantities are strings, never floats. Tax and
 identity numbers are never copied: Party carries only a code and a name (section 7.3).
 
-Contract v1 defines only the invoice events. `stock_entry.submitted` and `work_order.updated` have no contract schema yet
-(contracts change only by new versions): their translators send a minimal reference and are replaced when a contract
-version defines them.
+Every event type has a contract schema: InvoiceSummary, StockEntrySummary and WorkOrderSummary.
 """
 
 from decimal import Decimal, InvalidOperation
@@ -88,23 +86,47 @@ def invoice_summary(data: dict, cancelled: bool = False) -> dict:
 	return out
 
 
-def _reference(data: dict, **extra) -> dict:
-	return {"doctype": data.get("doctype"), "name": _need(data, "name"), "modified": str(data.get("modified") or ""), **extra}
+# ERPNext Work Order `status` -> contract WorkOrderSummary.status
+_WO_STATUS = {"Draft": "draft", "Submitted": "not_started", "Not Started": "not_started", "In Process": "in_process",
+              "Completed": "completed", "Stopped": "stopped", "Closed": "closed", "Cancelled": "cancelled"}
 
 
-def stock_entry_reference(data: dict) -> dict:
-	return _reference(data, purpose=data.get("purpose") or data.get("stock_entry_type"))
+def stock_entry_summary(data: dict) -> dict:
+	"""contract StockEntrySummary from a Stock Entry."""
+	lines = []
+	for row in data.get("items") or []:
+		line = {"item_code": _need(row, "item_code"), "quantity": decimal(row.get("qty"), "qty"), "unit": _need(row, "uom")}
+		if row.get("s_warehouse"):
+			line["from_warehouse"] = row["s_warehouse"]
+		if row.get("t_warehouse"):
+			line["to_warehouse"] = row["t_warehouse"]
+		lines.append(line)
+	if not lines:
+		raise TranslationError("a stock entry without lines cannot be sent")
+	out = {"entry_number": _need(data, "name"), "purpose": data.get("purpose") or _need(data, "stock_entry_type"),
+	       "posting_date": day(data.get("posting_date"), "posting_date"), "lines": lines}
+	if data.get("work_order"):
+		out["work_order"] = data["work_order"]
+	return out
 
 
-def work_order_reference(data: dict) -> dict:
-	return _reference(data, item=data.get("production_item"), status=data.get("status"), quantity=decimal(data.get("qty"), "qty"))
+def work_order_summary(data: dict) -> dict:
+	"""contract WorkOrderSummary from a Work Order."""
+	status = data.get("status")
+	if status not in _WO_STATUS:
+		raise TranslationError(f"status: {status!r} is not a work order status")
+	out = {"work_order_number": _need(data, "name"), "item_code": _need(data, "production_item"), "quantity": decimal(data.get("qty"), "qty"),
+	       "produced_quantity": decimal(data.get("produced_qty"), "produced_qty"), "status": _WO_STATUS[status]}
+	if data.get("planned_start_date"):
+		out["planned_start_date"] = day(data["planned_start_date"], "planned_start_date")
+	return out
 
 
 TRANSLATORS = {
 	"invoice.submitted": invoice_summary,
 	"invoice.cancelled": lambda data: invoice_summary(data, cancelled=True),
-	"stock_entry.submitted": stock_entry_reference,
-	"work_order.updated": work_order_reference,
+	"stock_entry.submitted": stock_entry_summary,
+	"work_order.updated": work_order_summary,
 }
 
 
