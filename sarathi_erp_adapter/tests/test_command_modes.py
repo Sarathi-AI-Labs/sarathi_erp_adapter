@@ -108,6 +108,22 @@ class TestCommandModes(IntegrationTestCase):
 		with mock.patch.object(command_modes, "approver", return_value="Administrator"), self.assertRaises(frappe.PermissionError):
 			command_modes.propose_work_order(cmd("user_initiated", self.ref(nobody)), {"user": nobody, "capabilities": ["commands:run"]})
 
+	def test_a_user_limited_to_another_company_cannot_have_a_work_order_made_in_the_default_company(self):
+		"""Architecture 13.2, user permissions: a command from one user never touches the other company's documents."""
+		other = "P420 Co"
+		if not frappe.db.exists("Company", other):
+			frappe.get_doc({"doctype": "Company", "company_name": other, "abbr": "P420", "default_currency": "INR",
+			                "country": "India"}).insert(ignore_permissions=True)
+		boss = make_user("p420.boss@example.com", ["Manufacturing Manager"])
+		maker = make_user("p420.maker@example.com", ["Manufacturing User"])
+		frappe.get_doc({"doctype": "User Permission", "user": maker, "allow": "Company", "for_value": other}).insert(ignore_permissions=True)
+		frappe.clear_cache(user=maker)
+		before = frappe.db.count("Work Order")
+		with mock.patch.dict(frappe.conf, {"sarathi_approver": boss}), self.assertRaises(frappe.PermissionError):
+			command_modes.propose_work_order(cmd("user_initiated", self.ref(maker)), {"user": maker, "capabilities": ["commands:run"]})
+		frappe.db.rollback()
+		self.assertEqual(frappe.db.count("Work Order"), before)
+
 	def test_a_permitted_user_gets_a_draft_work_order_assigned_to_the_approver(self):
 		boss = make_user("p411.boss@example.com", ["Manufacturing Manager"])
 		maker = make_user("p411.maker@example.com", ["Manufacturing User"])
