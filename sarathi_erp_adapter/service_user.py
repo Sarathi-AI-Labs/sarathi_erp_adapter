@@ -15,6 +15,9 @@ ROLE = "Sarathi Automation"
 # DocType -> rights, one line per command type that runs autonomously. Everything is a draft (command_policy), so no submit right.
 GRANTS: dict[str, tuple[str, ...]] = {
 	"Work Order": ("read", "write", "create"),  # workorder.propose
+	"Purchase Order": ("read", "write", "create"),  # purchase_order.propose
+	"Supplier": ("read",),  # ERPNext reads the supplier and the items when it fills a Purchase Order
+	"Item": ("read",),
 }
 
 
