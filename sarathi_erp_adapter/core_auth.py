@@ -115,14 +115,23 @@ def require_service(token: str, capability: str) -> None:
 		raise frappe.PermissionError("not allowed")
 
 
+CORE_TOKEN_HEADER = "X-Sarathi-Core-Token"
+
+
 def bearer() -> str:
+	"""Core's token for this request. Core sends it in `X-Sarathi-Core-Token`: Frappe v16 itself answers 401 to any `Authorization:
+	Bearer ...` it cannot match to an OAuth token or API key, before the method is reached, so a real Core can never use that header.
+	`Authorization: Bearer` is still read here (in-process callers and tests), but it never arrives from the network."""
+	token = (frappe.get_request_header(CORE_TOKEN_HEADER) or "").strip()
+	if token:
+		return token
 	header = frappe.get_request_header("Authorization") or ""
 	return header[7:].strip() if header[:7].lower() == "bearer " else ""
 
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])
 def fetch_records(doctype: str, fields=None, filters=None, limit: int = 20):
-	"""Records the verified user may see. Core's token in `Authorization: Bearer`; everything else is validated here."""
+	"""Records the verified user may see. Core's token in `X-Sarathi-Core-Token`; everything else is validated here."""
 	user = verified_user(bearer())
 	frappe.set_user(user)  # the identity the adapter verified, not a name from the request
 	return list_records(doctype, fields, filters, limit)

@@ -161,3 +161,20 @@ def _item():
 	if not frappe.db.exists("Item", code):
 		frappe.get_doc({"doctype": "Item", "item_code": code, "item_group": "All Item Groups", "stock_uom": "Nos", "is_stock_item": 0, "gst_hsn_code": "85044090"}).insert(ignore_permissions=True)
 	return code
+
+	def test_core_sends_its_token_in_its_own_header_because_frappe_refuses_a_foreign_bearer_token(self):
+		"""Frappe v16 answers 401 to an `Authorization: Bearer x` it cannot match to OAuth or an API key, before any method runs."""
+		from unittest import mock
+
+		def headers(values):
+			return mock.patch.object(frappe, "get_request_header", side_effect=lambda key, default=None: values.get(key, default))
+
+		with headers({"X-Sarathi-Core-Token": " a.b.c "}):
+			self.assertEqual(core_auth.bearer(), "a.b.c")
+		with headers({"Authorization": "Bearer d.e.f"}):
+			self.assertEqual(core_auth.bearer(), "d.e.f")  # in-process callers and old tests
+		with headers({"X-Sarathi-Core-Token": "own.token.x", "Authorization": "Bearer other.y.z"}):
+			self.assertEqual(core_auth.bearer(), "own.token.x")  # the Sarathi header wins
+		with headers({}):
+			self.assertEqual(core_auth.bearer(), "")
+

@@ -9,7 +9,7 @@ import re
 import uuid
 from datetime import UTC, datetime
 
-SUPPORTED: dict[str, frozenset[int]] = {"workorder.propose": frozenset({1})}
+SUPPORTED: dict[str, frozenset[int]] = {"workorder.propose": frozenset({1}), "purchase_order.propose": frozenset({1})}
 MODES = ("user_initiated", "autonomous")
 _TENANT = re.compile(r"^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$")
 

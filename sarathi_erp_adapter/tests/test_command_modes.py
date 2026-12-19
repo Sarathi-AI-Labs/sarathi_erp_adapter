@@ -153,8 +153,10 @@ class TestCommandModes(IntegrationTestCase):
 		command_modes.block_command_submit(doc)  # a person submitting is not blocked
 
 	def test_every_command_type_creates_a_document_type_the_policy_knows(self):
+		creates = {"workorder.propose": "Work Order", "purchase_order.propose": "Purchase Order"}
+		self.assertEqual(set(command_rules.SUPPORTED), set(creates))
 		for ctype in command_rules.SUPPORTED:
-			self.assertTrue(command_policy.covered("Work Order") if ctype == "workorder.propose" else False, ctype)
+			self.assertTrue(command_policy.covered(creates[ctype]), ctype)
 
 	def test_an_item_without_a_default_bom_is_rejected_not_half_created(self):
 		frappe.get_doc({"doctype": "Item", "item_code": "P414-NOBOM", "item_group": "All Item Groups", "stock_uom": "Nos",

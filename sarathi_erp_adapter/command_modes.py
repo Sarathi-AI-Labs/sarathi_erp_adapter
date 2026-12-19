@@ -17,6 +17,7 @@ from frappe import _
 from sarathi_erp_adapter import command_policy, command_rules, core_auth, core_tokens
 
 APPROVER_ROLE = "Manufacturing Manager"
+PURCHASE_APPROVER_ROLE = "Purchase Manager"
 
 
 def service_user() -> str:
@@ -56,15 +57,15 @@ def run_as(raw: dict, claims: dict):
 	return user
 
 
-def approver() -> str:
+def approver(role: str = APPROVER_ROLE) -> str:
 	named = frappe.conf.get("sarathi_approver")
 	if named and frappe.db.exists("User", {"name": named, "enabled": 1}):
 		return named
 	rows = frappe.db.sql("""SELECT u.name FROM `tabUser` u JOIN `tabHas Role` r ON r.parent = u.name AND r.role = %s
 		WHERE u.enabled = 1 AND u.name NOT IN ('Administrator', 'Guest') AND u.name NOT LIKE 'sarathi-core@%%' ORDER BY u.creation LIMIT 1""",
-		(APPROVER_ROLE,))
+		(role,))
 	if not rows:
-		raise command_rules.Rejected("no_approver", "no approver is set for this site (sarathi_approver) and none has the Manufacturing Manager role")
+		raise command_rules.Rejected("no_approver", f"no approver is set for this site (sarathi_approver) and none has the {role} role")
 	return rows[0][0]
 
 
@@ -112,7 +113,51 @@ def propose_work_order(raw: dict, claims: dict) -> dict:
 		frappe.set_user("Administrator")  # the endpoint is allow_guest: put the session back before the log is written
 
 
+def _supplier_for(item_code: str, named: str | None) -> str:
+	if named:
+		if not frappe.db.exists("Supplier", {"name": named, "disabled": 0}):
+			raise command_rules.Rejected("no_supplier", "the proposal names a supplier this site does not have, or one that is disabled")
+		return named
+	row = frappe.db.sql("""SELECT default_supplier FROM `tabItem Default` WHERE parent = %s AND parenttype = 'Item'
+		AND IFNULL(default_supplier, '') != '' ORDER BY idx LIMIT 1""", (item_code,))
+	if not row:
+		raise command_rules.Rejected("no_supplier", "the proposal names no supplier and the item has no default supplier")
+	return row[0][0]
+
+
+def propose_purchase_order(raw: dict, claims: dict) -> dict:
+	"""purchase_order.propose v1: a draft Purchase Order for the item and quantity, assigned to the approver (a Purchase Manager)."""
+	p = raw["payload"]
+	try:  # only the proposal's own fields are checked here; any other error is a real failure and must not look like a bad payload
+		item_code, quantity = str(p["item_code"]).strip(), float(p["quantity"])
+		required_by = frappe.utils.getdate(p["required_by"])
+		if not item_code or quantity <= 0 or quantity != quantity or quantity == float("inf"):
+			raise ValueError("proposal")
+	except (KeyError, ValueError, TypeError, frappe.ValidationError):
+		raise command_rules.Rejected("bad_payload", "the proposal needs an item_code, a positive quantity and a required_by date") from None
+	frappe.flags.in_sarathi_command = True
+	try:
+		user = run_as(raw, claims)
+		if not frappe.db.exists("Item", {"name": item_code, "disabled": 0}):
+			raise command_rules.Rejected("no_item", "the item does not exist or is disabled")
+		supplier = _supplier_for(item_code, p.get("supplier"))
+		warehouse = p.get("warehouse") if p.get("warehouse") and frappe.db.exists("Warehouse", p.get("warehouse")) else None
+		line = {"item_code": item_code, "qty": quantity, "schedule_date": required_by}
+		if warehouse:
+			line["warehouse"] = warehouse
+		po = frappe.get_doc({"doctype": "Purchase Order", "supplier": supplier, "schedule_date": required_by, "transaction_date": frappe.utils.nowdate(),
+		                     "company": frappe.defaults.get_defaults().get("company") or frappe.db.get_single_value("Global Defaults", "default_company"),
+		                     "items": [line]})
+		po.flags.sarathi_actor = user
+		po.insert()  # permissions of the running user apply: the automation role may create, never submit
+		return finish_draft(po, approver(PURCHASE_APPROVER_ROLE))
+	finally:
+		frappe.flags.in_sarathi_command = False
+		frappe.set_user("Administrator")  # the endpoint is allow_guest: put the session back before the log is written
+
+
 def install() -> None:
 	from sarathi_erp_adapter import command_api
 
 	command_api.register("workorder.propose", 1, propose_work_order)
+	command_api.register("purchase_order.propose", 1, propose_purchase_order)
