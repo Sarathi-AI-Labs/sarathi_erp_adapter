@@ -26,7 +26,8 @@ def gstin(state_code: str, pan: str = "AABCS1429B", entity: str = "1") -> str:
 
 
 def company() -> str:
-	return frappe.db.get_value("Company", {"country": "India"}, "name")
+	# the oldest Indian company is the standing dev company; other tests and checks leave small ones behind, and "any Indian company" picked them
+	return frappe.db.get_value("Company", {"country": "India"}, "name", order_by="creation asc")
 
 
 def _address(title, link_doctype, link_name, gstin_value, state, is_company=False):

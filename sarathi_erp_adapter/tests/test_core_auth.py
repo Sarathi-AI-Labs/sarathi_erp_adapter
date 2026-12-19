@@ -31,6 +31,16 @@ def make_user(email, roles):
 	return email
 
 
+def _drop_orphans_of_deleted_test_companies():
+	"""Deleting a company leaves its accounts, cost centres and warehouses behind; the next company with the same abbreviation then cannot
+	create its chart of accounts (no default receivable account, "Party Account None currency"). Remove what belongs to a test company
+	that no longer exists."""
+	for dt in ("Account", "Cost Center", "Warehouse"):
+		for co in frappe.get_all(dt, {"company": ["like", "P4%"]}, pluck="company", distinct=True) + frappe.get_all(dt, {"company": "P508 Co"}, pluck="company", distinct=True):
+			if not frappe.db.exists("Company", co):
+				frappe.db.delete(dt, {"company": co})
+
+
 def purge_fixtures(since):
 	"""Delete what the P4 tests created and committed on the shared dev site (a company's creation commits, so a rollback cannot take
 	it back; left behind, it breaks other tests that pick 'the' company or address). Called as a class cleanup."""
@@ -48,6 +58,7 @@ def purge_fixtures(since):
 		for a in frappe.get_all("Dynamic Link", {"link_doctype": "Company", "link_name": co, "parenttype": "Address"}, pluck="parent"):
 			frappe.delete_doc("Address", a, force=1, ignore_permissions=True, delete_permanently=True)
 		frappe.delete_doc("Company", co, force=1, ignore_permissions=True, delete_permanently=True)
+	_drop_orphans_of_deleted_test_companies()
 	for wo in frappe.get_all("Work Order", {"production_item": "P414-ITEM"}, pluck="name"):
 		frappe.db.delete("ToDo", {"reference_type": "Work Order", "reference_name": wo})
 		frappe.delete_doc("Work Order", wo, force=1, ignore_permissions=True, delete_permanently=True)
