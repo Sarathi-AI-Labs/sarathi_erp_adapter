@@ -54,7 +54,11 @@ doc_events = {
 
 # Scheduled jobs
 # --------------
-# scheduler_events = {}
+# Outbox sweeper every 2 minutes and a daily cleanup (P4-04). The send jobs themselves run on the short queue.
+scheduler_events = {
+	"cron": {"*/2 * * * *": ["sarathi_erp_adapter.delivery.sweep"]},
+	"daily": ["sarathi_erp_adapter.delivery.cleanup"],
+}
 
 # Fixtures
 # --------

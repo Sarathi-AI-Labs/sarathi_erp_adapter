@@ -88,3 +88,54 @@ class TestDelivery(IntegrationTestCase):
 		with mock.patch("requests.post") as post:
 			self.assertEqual(delivery.send(event_id), "Sent")
 		post.assert_not_called()
+
+
+class TestSweeperAndCleanup(IntegrationTestCase):
+	def setUp(self):
+		self.agg = "TEST-" + frappe.generate_hash(length=8)
+
+	def tearDown(self):
+		frappe.db.delete("Sarathi Outbox Event", {"aggregate_name": ["like", "TEST-%"]})
+		frappe.db.delete("Sarathi Aggregate Version", {"aggregate_name": ["like", "%TEST-%"]})
+		frappe.db.commit()
+
+	def row(self, **values):
+		event_id = outbox.record_event("invoice.submitted", "invoice", self.agg + frappe.generate_hash(length=4), {})
+		frappe.db.set_value("Sarathi Outbox Event", event_id, values)
+		frappe.db.commit()
+		return event_id
+
+	def test_the_sweeper_queues_only_due_pending_and_failed_rows(self):
+		from frappe.utils import add_to_date, now_datetime
+		past, future = add_to_date(now_datetime(), minutes=-5), add_to_date(now_datetime(), hours=1)
+		due1 = self.row(status="Pending", next_attempt_at=past)
+		due2 = self.row(status="Failed", next_attempt_at=past)
+		self.row(status="Pending", next_attempt_at=future)
+		self.row(status="Sent", next_attempt_at=past)
+		self.row(status="Dead", next_attempt_at=past)
+		with mock.patch("frappe.enqueue") as enq:
+			delivery.sweep()
+		queued = {c.kwargs["event_id"] for c in enq.call_args_list}
+		self.assertTrue({due1, due2} <= queued)
+		self.assertEqual(len([q for q in queued if frappe.db.get_value("Sarathi Outbox Event", q, "aggregate_name").startswith("TEST-")]), 2)
+
+	def test_the_tenth_failure_parks_the_row_as_dead(self):
+		event_id = self.row(status="Failed", attempt_count=9)
+		with mock.patch("requests.post", return_value=mock.MagicMock(status_code=500)):
+			self.assertEqual(delivery.send(event_id), "Dead")
+		self.assertEqual(frappe.db.get_value("Sarathi Outbox Event", event_id, "status"), "Dead")
+		with mock.patch("requests.post") as post:
+			delivery.send(event_id)
+		post.assert_not_called()
+
+	def test_cleanup_deletes_only_sent_rows_older_than_90_days(self):
+		from frappe.utils import add_to_date, now_datetime
+		old, recent = add_to_date(now_datetime(), days=-91), add_to_date(now_datetime(), days=-89)
+		old_sent = self.row(status="Sent", sent_at=old)
+		new_sent = self.row(status="Sent", sent_at=recent)
+		old_dead = self.row(status="Dead", sent_at=old)
+		old_pending = self.row(status="Pending", sent_at=old)
+		delivery.cleanup()
+		self.assertFalse(frappe.db.exists("Sarathi Outbox Event", old_sent))
+		for kept in (new_sent, old_dead, old_pending):
+			self.assertTrue(frappe.db.exists("Sarathi Outbox Event", kept))
