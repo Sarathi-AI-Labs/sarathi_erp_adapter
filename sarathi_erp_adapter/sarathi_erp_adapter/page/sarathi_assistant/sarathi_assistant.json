@@ -1,0 +1,20 @@
+{
+ "doctype": "Page",
+ "name": "sarathi-assistant",
+ "page_name": "sarathi-assistant",
+ "title": "Sarathi Assistant",
+ "module": "Sarathi ERP Adapter",
+ "standard": "Yes",
+ "icon": "es-line-chat",
+ "roles": [
+  {
+   "role": "Desk User"
+  }
+ ],
+ "system_page": 0,
+ "modified": "2026-12-19 12:00:00.000000",
+ "creation": "2026-12-19 12:00:00.000000",
+ "owner": "Administrator",
+ "modified_by": "Administrator",
+ "idx": 0
+}

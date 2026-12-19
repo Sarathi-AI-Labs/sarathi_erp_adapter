@@ -18,6 +18,7 @@ ROLE_CAPABILITIES: dict[str, tuple[str, ...]] = {
 	"Stock User": ("forecasting:read", "planning:read"),
 	"Manufacturing Manager": ("planning:read", "forecasting:read", "analytics:read", TENANT_WIDE),
 	"Manufacturing User": ("planning:read",),
+	"Desk User": ("agents:read",),  # the Sarathi Assistant: it answers only from records the user may see
 	"Sales Manager": ("analytics:read",),
 	"Purchase Manager": ("analytics:read",),
 }
