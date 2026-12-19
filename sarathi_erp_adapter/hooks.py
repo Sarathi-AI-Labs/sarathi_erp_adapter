@@ -64,6 +64,9 @@ scheduler_events = {
 	"daily": ["sarathi_erp_adapter.delivery.cleanup"],
 }
 
+# One Chromium PDF at a time per web process: Frappe's generator races between threads (issue 153, pdf_guard.py).
+override_whitelisted_methods = {"frappe.utils.print_format.download_pdf": "sarathi_erp_adapter.pdf_guard.download_pdf"}
+
 # Fixtures
 # --------
 # Only explicit names that start with "Sarathi": the lists are in fixture_names.py, and `build` refuses anything else.
