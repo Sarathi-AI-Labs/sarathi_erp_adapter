@@ -41,13 +41,21 @@ class TestRelease(IntegrationTestCase):
 				self.assertEqual(notices.release(), "development", value)
 
 
+RELEASE_KEYS = ("release", "source_url", "notices_url")
+
+
+def release_links(links: dict) -> dict:
+	"""The release part of notices.links(); the privacy notice and grievance contact (story P7-05) are tested in test_privacy."""
+	return {key: links[key] for key in RELEASE_KEYS}
+
+
 class TestLinks(IntegrationTestCase):
 	def test_a_release_links_to_its_public_release_page_and_its_notices_file(self):
 		from sarathi_erp_adapter import notices
 
 		with with_release("v2026.12.0"):
 			self.assertEqual(
-				notices.links(),
+				release_links(notices.links()),
 				{
 					"release": "v2026.12.0",
 					"source_url": f"{REPO}/releases/tag/v2026.12.0",
@@ -60,7 +68,7 @@ class TestLinks(IntegrationTestCase):
 
 		with with_release(None):
 			self.assertEqual(
-				notices.links(),
+				release_links(notices.links()),
 				{
 					"release": "development",
 					"source_url": f"{REPO}/tree/develop",
