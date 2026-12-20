@@ -53,6 +53,12 @@ doc_events = {
 	},
 	"Stock Entry": {"on_submit": "sarathi_erp_adapter.outbox.stock_entry_submitted"},
 	"Work Order": {"on_update": "sarathi_erp_adapter.outbox.work_order_updated"},
+	# The audit trail of the books cannot be switched off or deleted (Companies (Accounts) Rules 2014, rule 3(1); P7-02).
+	"Property Setter": {
+		"validate": "sarathi_erp_adapter.audit_trail.refuse_property_change",
+		"on_trash": "sarathi_erp_adapter.audit_trail.refuse_property_delete",
+	},
+	"Version": {"on_trash": "sarathi_erp_adapter.audit_trail.refuse_version_delete"},
 }
 
 # Scheduled jobs
