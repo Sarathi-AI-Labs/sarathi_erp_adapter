@@ -112,6 +112,7 @@ def propose_work_order(raw: dict, claims: dict) -> dict:
 		                     "planned_start_date": p.get("planned_start"), "expected_delivery_date": p.get("planned_end"),
 		                     "company": frappe.defaults.get_defaults().get("company") or frappe.db.get_single_value("Global Defaults", "default_company")})
 		wo.flags.sarathi_actor = user
+		wo.sarathi_created_by_core, wo.sarathi_command_id = 1, command_rules.command_id(raw)
 		wo.insert()  # permissions of the running user apply: a user who may not create Work Orders is refused here
 		return finish_draft(wo, approver())
 	finally:
@@ -155,6 +156,7 @@ def propose_purchase_order(raw: dict, claims: dict) -> dict:
 		                     "company": frappe.defaults.get_defaults().get("company") or frappe.db.get_single_value("Global Defaults", "default_company"),
 		                     "items": [line]})
 		po.flags.sarathi_actor = user
+		po.sarathi_created_by_core, po.sarathi_command_id = 1, command_rules.command_id(raw)
 		po.insert()  # permissions of the running user apply: the automation role may create, never submit
 		return finish_draft(po, approver(PURCHASE_APPROVER_ROLE))
 	finally:

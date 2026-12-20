@@ -21,7 +21,7 @@ import frappe
 from frappe import _
 from frappe.utils import add_to_date, now_datetime
 
-from sarathi_erp_adapter import capabilities, core_tokens
+from sarathi_erp_adapter import ai_filter, capabilities, core_tokens
 
 FETCHABLE = ("Sales Invoice", "Purchase Invoice", "Stock Entry", "Work Order", "Item")
 MAX_PAGE = 100
@@ -137,8 +137,14 @@ def bearer() -> str:
 def fetch_records(doctype: str, fields=None, filters=None, limit: int = 20):
 	"""Records the verified user may see. Core's token in `X-Sarathi-Core-Token`; everything else is validated here."""
 	user = verified_user(bearer(), "records:read")
+	previous = frappe.session.user
 	frappe.set_user(user)  # the identity the adapter verified, not a name from the request
-	return list_records(doctype, fields, filters, limit)
+	try:
+		rows = list_records(doctype, fields, filters, limit)
+	finally:
+		frappe.set_user(previous)
+	clean, _report = ai_filter.for_ai(json.loads(json.dumps(rows, default=str)))  # Core's answers are AI-bound: salary, bank, PAN... never leave
+	return clean
 
 
 def list_records(doctype, fields=None, filters=None, limit=20) -> list[dict]:

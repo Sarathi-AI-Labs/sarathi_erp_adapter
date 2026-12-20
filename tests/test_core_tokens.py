@@ -161,9 +161,10 @@ def test_the_adapters_token_verifies_in_cores_own_verifier():
 # ---- capabilities ---------------------------------------------------------------------------------------------------
 
 def test_capabilities_differ_for_two_users_with_different_roles():
-	stock = cap.derive({"Stock User", "Desk User"}, restricted=False)
+	stock = cap.derive({"Stock User"}, restricted=False)
 	admin = cap.derive({"System Manager"}, restricted=False)
 	assert stock == ["forecasting:read", "planning:read"]
+	assert cap.derive({"Stock User", "Desk User"}, restricted=False) == ["agents:read", "forecasting:read", "planning:read"]  # the Assistant
 	assert set(stock) < set(admin) and "settings:read" in admin and "settings:read" not in stock
 
 
@@ -176,5 +177,5 @@ def test_unknown_roles_give_nothing_and_every_name_is_a_valid_capability():
 	assert cap.derive({"Guest", "Nobody"}, False) == []
 	for caps in cap.ROLE_CAPABILITIES.values():
 		assert all(tk._CAPABILITY.match(c) for c in caps)
-	assert cap.SYSTEM_CAPABILITIES == ("events:write", "reconcile:read")
+	assert cap.SYSTEM_CAPABILITIES == ("events:write", "reconcile:read", "ai:read")
 	assert not any(set(cap.SYSTEM_CAPABILITIES + cap.SERVICE_CAPABILITIES) & set(c) for c in cap.ROLE_CAPABILITIES.values())

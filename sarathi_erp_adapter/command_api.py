@@ -61,6 +61,19 @@ def _stored(command_id: str) -> dict | None:
 	return json.loads(row) if row else None
 
 
+def _log_received(command_id: str, raw: dict, mode: str, actor: str) -> None:
+	frappe.get_doc({"doctype": LOG, "command_id": command_id, "command_type": str(raw.get("command_type"))[:64],
+	                "command_version": raw.get("command_version") if isinstance(raw.get("command_version"), int) else 0,
+	                "mode": mode, "actor": actor[:140], "status": "Received",
+	                "request": json.dumps(raw, sort_keys=True, default=str)}).insert(ignore_permissions=True)
+
+
+def _discard_partial_work(command_id: str, raw: dict, mode: str, actor: str) -> None:
+	"""A command that is refused or fails leaves no document behind: undo what the handler wrote, then write the log row again."""
+	frappe.db.rollback()
+	_log_received(command_id, raw, mode, actor)
+
+
 def execute(raw: dict, claims: dict) -> dict:
 	command_id = rules.command_id(raw)
 	first = _stored(command_id)
@@ -69,10 +82,7 @@ def execute(raw: dict, claims: dict) -> dict:
 	mode = raw.get("mode") if raw.get("mode") in rules.MODES else "autonomous"
 	actor = claims["user"]
 	try:
-		frappe.get_doc({"doctype": LOG, "command_id": command_id, "command_type": str(raw.get("command_type"))[:64],
-		                "command_version": raw.get("command_version") if isinstance(raw.get("command_version"), int) else 0,
-		                "mode": mode, "actor": actor[:140], "status": "Received",
-		                "request": json.dumps(raw, sort_keys=True, default=str)}).insert(ignore_permissions=True)
+		_log_received(command_id, raw, mode, actor)
 	except frappe.DuplicateEntryError:
 		frappe.db.rollback()
 		first = _stored(command_id)  # the concurrent first run has committed by now
@@ -87,15 +97,14 @@ def execute(raw: dict, claims: dict) -> dict:
 		else:
 			out = rules.result(command_id, "created", actor, mode, document=handler(raw, claims))
 	except rules.Rejected as exc:
+		_discard_partial_work(command_id, raw, mode, actor)  # a draft inserted before the approver was refused must not survive
 		out = rules.result(command_id, "rejected", actor, mode, error=(exc.code, exc.message))
 	except frappe.PermissionError:
+		_discard_partial_work(command_id, raw, mode, actor)
 		out = rules.result(command_id, "rejected", actor, mode, error=("permission_denied", "the user may not do this"))
 	except Exception:
+		_discard_partial_work(command_id, raw, mode, actor)  # roll back first: a rollback after log_error would erase the Error Log row
 		frappe.log_error(title="Sarathi command failed")  # the traceback stays in the Error Log, not in the answer
-		frappe.db.rollback()
-		frappe.get_doc({"doctype": LOG, "command_id": command_id, "command_type": str(raw.get("command_type"))[:64],
-		                "command_version": 0, "mode": mode, "actor": actor[:140], "status": "Received",
-		                "request": json.dumps(raw, sort_keys=True, default=str)}).insert(ignore_permissions=True)
 		out = rules.result(command_id, "failed", actor, mode, error=("internal_error", "the command could not be completed"))
 	_finish(command_id, out)
 	return out

@@ -13,6 +13,7 @@ DOCTYPES = (
 	"Journal Entry",
 	"Payment Entry",
 	"Stock Entry",
+	"Work Order",
 )
 FIELDS = ("sarathi_section", "sarathi_created_by_core", "sarathi_command_id")
 

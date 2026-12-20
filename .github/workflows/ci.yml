@@ -37,7 +37,7 @@ jobs:
           fetch-depth: 0
       - name: Run pytest
         run: |
-          python3 -m pip install pytest pyyaml
+          python3 -m pip install pytest pyyaml cryptography
           python3 -m pytest tests -q
 
   base-image-note:

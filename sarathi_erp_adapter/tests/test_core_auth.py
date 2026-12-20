@@ -125,6 +125,21 @@ class TestCoreAuth(IntegrationTestCase):
 			core_auth.verified_user(self.core_token(user, caps=("forecasting:read",)), "records:read")
 		self.assertEqual(core_auth.verified_user(self.core_token(user, caps=("records:read",)), "records:read"), user)
 
+	def test_what_core_fetches_has_salary_bank_and_identity_values_removed_and_the_session_is_put_back(self):
+		from unittest import mock
+
+		rows = [{"name": "X-1", "customer_name": "Asha Traders", "remarks": "pay a/c no 123456789012 ", "pan": "ABCDE1234F", "grand_total": 10.5,
+		         "modified": frappe.utils.now_datetime()}]
+		before = frappe.session.user
+		with mock.patch.object(core_auth, "bearer", return_value="t"), mock.patch.object(core_auth, "verified_user", return_value="Administrator"), \
+				mock.patch.object(core_auth, "list_records", return_value=rows):
+			out = core_auth.fetch_records("Sales Invoice")
+		text = json.dumps(out)
+		self.assertNotIn("ABCDE1234F", text)
+		self.assertNotIn("123456789012", text)
+		self.assertEqual((out[0]["customer_name"], out[0]["grand_total"]), ("Asha Traders", 10.5))
+		self.assertEqual(frappe.session.user, before)
+
 	def test_a_system_token_may_carry_ai_read_for_monitoring_but_not_an_arbitrary_capability(self):
 		claims = json.loads(core_tokens._unb64(core_auth.system_token(("ai:read",)).split(".")[1]))
 		self.assertEqual((claims["user"], claims["capabilities"]), ("sarathi-adapter", ["ai:read"]))
@@ -166,6 +181,22 @@ class TestCoreAuth(IntegrationTestCase):
 		self.assertIn(inv_a, names)
 		self.assertNotIn(inv_b, names)
 
+	def test_core_sends_its_token_in_its_own_header_because_frappe_refuses_a_foreign_bearer_token(self):
+		"""Frappe v16 answers 401 to an `Authorization: Bearer x` it cannot match to OAuth or an API key, before any method runs."""
+		from unittest import mock
+
+		def headers(values):
+			return mock.patch.object(frappe, "get_request_header", side_effect=lambda key, default=None: values.get(key, default))
+
+		with headers({"X-Sarathi-Core-Token": " a.b.c "}):
+			self.assertEqual(core_auth.bearer(), "a.b.c")
+		with headers({"Authorization": "Bearer d.e.f"}):
+			self.assertEqual(core_auth.bearer(), "d.e.f")  # in-process callers and old tests
+		with headers({"X-Sarathi-Core-Token": "own.token.x", "Authorization": "Bearer other.y.z"}):
+			self.assertEqual(core_auth.bearer(), "own.token.x")  # the Sarathi header wins
+		with headers({}):
+			self.assertEqual(core_auth.bearer(), "")
+
 
 def _company(name, abbr):
 	if frappe.db.exists("Company", name):
@@ -190,20 +221,3 @@ def _item():
 	if not frappe.db.exists("Item", code):
 		frappe.get_doc({"doctype": "Item", "item_code": code, "item_group": "All Item Groups", "stock_uom": "Nos", "is_stock_item": 0, "gst_hsn_code": "85044090"}).insert(ignore_permissions=True)
 	return code
-
-	def test_core_sends_its_token_in_its_own_header_because_frappe_refuses_a_foreign_bearer_token(self):
-		"""Frappe v16 answers 401 to an `Authorization: Bearer x` it cannot match to OAuth or an API key, before any method runs."""
-		from unittest import mock
-
-		def headers(values):
-			return mock.patch.object(frappe, "get_request_header", side_effect=lambda key, default=None: values.get(key, default))
-
-		with headers({"X-Sarathi-Core-Token": " a.b.c "}):
-			self.assertEqual(core_auth.bearer(), "a.b.c")
-		with headers({"Authorization": "Bearer d.e.f"}):
-			self.assertEqual(core_auth.bearer(), "d.e.f")  # in-process callers and old tests
-		with headers({"X-Sarathi-Core-Token": "own.token.x", "Authorization": "Bearer other.y.z"}):
-			self.assertEqual(core_auth.bearer(), "own.token.x")  # the Sarathi header wins
-		with headers({}):
-			self.assertEqual(core_auth.bearer(), "")
-

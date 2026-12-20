@@ -41,6 +41,8 @@ after_migrate = "sarathi_erp_adapter.install.after_migrate"
 # Mixins, never override_doctype_class. The pattern is in sarathi_erp_adapter/extensions/__init__.py.
 extend_doctype_class = {
 	"Sales Invoice": "sarathi_erp_adapter.extensions.command_marker.SarathiCommandMarkerMixin",
+	"Purchase Order": "sarathi_erp_adapter.extensions.command_marker.SarathiCommandMarkerMixin",
+	"Work Order": "sarathi_erp_adapter.extensions.command_marker.SarathiCommandMarkerMixin",
 }
 # The outbox (P4-01): one event row per change, in the same transaction as the document.
 doc_events = {
@@ -65,7 +67,10 @@ scheduler_events = {
 }
 
 # One Chromium PDF at a time per web process: Frappe's generator races between threads (issue 153, pdf_guard.py).
-override_whitelisted_methods = {"frappe.utils.print_format.download_pdf": "sarathi_erp_adapter.pdf_guard.download_pdf"}
+override_whitelisted_methods = {
+	"frappe.utils.print_format.download_pdf": "sarathi_erp_adapter.pdf_guard.download_pdf",
+	"frappe.utils.print_format.download_multi_pdf": "sarathi_erp_adapter.pdf_guard.download_multi_pdf",
+}
 
 # Fixtures
 # --------

@@ -14,7 +14,7 @@ import frappe
 import requests
 from frappe.utils import now_datetime
 
-from sarathi_erp_adapter import core_auth, retry
+from sarathi_erp_adapter import core_auth, outbox, retry
 
 QUEUE = "short"
 TIMEOUT_SECONDS = 10
@@ -31,7 +31,7 @@ def envelope(row: dict) -> dict:
 	return {"event_id": row["event_id"], "event_type": row["event_type"], "event_version": row["event_version"],
 	        "tenant": frappe.local.site, "aggregate_type": row["aggregate_type"], "aggregate_name": row["aggregate_name"],
 	        "aggregate_version": row["aggregate_version"],
-	        "occurred_at": frappe.utils.get_datetime(row["created_at"]).strftime("%Y-%m-%dT%H:%M:%SZ"),
+	        "occurred_at": outbox.utc_text(row["created_at"]),
 	        "payload": json.loads(row["payload"]) if isinstance(row["payload"], str) else row["payload"]}
 
 
