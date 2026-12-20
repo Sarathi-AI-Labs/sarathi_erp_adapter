@@ -125,3 +125,20 @@ class TestRefusal(IntegrationTestCase):
 		self.assertEqual(staging.missing_flags(full), [])
 		for flag in staging.REQUIRED_FLAGS:
 			self.assertEqual(staging.missing_flags({**full, flag: 0}), [flag])
+
+
+class TestCoreDisconnect(IntegrationTestCase):
+	def test_a_staging_copy_forgets_production_cores_address_and_keys_and_its_adapter_logs_are_deleted(self):
+		from sarathi_erp_adapter import core_auth
+		from sarathi_erp_adapter.tests.test_core_auth import pair
+
+		priv, _ = pair()
+		core_auth.set_keys("adapter-prod-1", priv, "core-prod-1", pair()[1], "https://core.prod.example")
+		self.addCleanup(core_auth.set_keys, "adapter-t-1", priv, "core-t-1", pair()[1], "http://core.invalid")
+		report = staging.disconnect_core()
+		self.assertEqual(report, {"Core connection fields emptied": 4})
+		for field in staging.CORE_CONNECTION_FIELDS:
+			self.assertFalse(frappe.db.get_single_value(core_auth.SETTINGS, field), field)
+		for doctype in ("Sarathi Outbox Event", "Sarathi Command Log", "Sarathi Token Seen", "Sarathi Reconciliation Report"):
+			self.assertIn(doctype, staging.DELETED_TABLES)
+
