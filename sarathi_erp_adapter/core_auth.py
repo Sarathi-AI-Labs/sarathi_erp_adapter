@@ -32,6 +32,31 @@ def _settings():
 	return frappe.get_single(SETTINGS)
 
 
+def connect_from_env():
+	"""Install a tenant's Core connection from environment variables, so no key passes through a command line (used by the hub's
+	new-tenant and move-tenant). Required: SARATHI_CORE_KEY_ID, SARATHI_CORE_PUBLIC_KEY. Optional: SARATHI_CORE_URL, and
+	SARATHI_ADAPTER_KEY_ID with SARATHI_ADAPTER_PRIVATE_KEY (a moved site keeps its own adapter key). Prints nothing about values."""
+	import os
+
+	env = os.environ
+	core_key_id, core_public_key = env.get("SARATHI_CORE_KEY_ID"), env.get("SARATHI_CORE_PUBLIC_KEY")
+	if not core_key_id or not core_public_key:
+		frappe.throw("SARATHI_CORE_KEY_ID and SARATHI_CORE_PUBLIC_KEY are required")
+	core_tokens._raw(core_public_key, "public")
+	doc = _settings()
+	doc.core_key_id, doc.core_public_key = core_key_id, core_public_key
+	if env.get("SARATHI_CORE_URL"):
+		doc.core_url = env["SARATHI_CORE_URL"]
+	if env.get("SARATHI_ADAPTER_PRIVATE_KEY"):
+		core_tokens._raw(env["SARATHI_ADAPTER_PRIVATE_KEY"], "private")
+		doc.adapter_private_key = env["SARATHI_ADAPTER_PRIVATE_KEY"]
+		doc.adapter_key_id = env.get("SARATHI_ADAPTER_KEY_ID") or doc.adapter_key_id
+	elif env.get("SARATHI_ADAPTER_KEY_ID"):
+		doc.adapter_key_id = env["SARATHI_ADAPTER_KEY_ID"]
+	doc.save(ignore_permissions=True)
+	frappe.db.commit()
+
+
 def set_keys(adapter_key_id: str, adapter_private_key: str, core_key_id: str, core_public_key: str, core_url: str | None = None):
 	"""Install a tenant's keys (from its vault entry). Prints nothing about the key values."""
 	core_tokens._raw(adapter_private_key, "private")
