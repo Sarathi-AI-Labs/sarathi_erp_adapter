@@ -46,14 +46,49 @@ class TestPlanDefinitions(IntegrationTestCase):
 		for plan in plans.PLANS.values():
 			self.assertNotIn("hrms", plan.apps)
 
-	def test_no_plan_or_add_on_needs_an_agpl_app(self):
+	def test_no_plan_and_no_base_add_on_needs_an_agpl_app(self):
 		from sarathi_erp_adapter import plans
 
 		agpl = {"crm", "helpdesk", "telephony", "raven"}
 		for plan in plans.PLANS.values():
 			self.assertFalse(agpl & set(plan.apps))
-		for addon in plans.ADDONS.values():
-			self.assertNotIn(addon.app, agpl)
+		for key, addon in plans.ADDONS.items():
+			if key not in plans.SUITE_ADDONS:
+				self.assertNotIn(addon.app, agpl)
+
+	def test_crm_and_helpdesk_are_the_suite_add_ons_and_nothing_else_is(self):
+		"""Story P5-14 (architecture section 4.4, decision P5-10): CRM and Helpdesk are add-ons that need a suite server."""
+		from sarathi_erp_adapter import plans
+
+		self.assertEqual(plans.SUITE_ADDONS, ("crm", "helpdesk"))
+		self.assertEqual(plans.ADDONS["crm"].app, "crm")
+		self.assertEqual(plans.ADDONS["helpdesk"].app, "helpdesk")
+		self.assertEqual(plans.ADDONS["hr_payroll"].app, "hrms")
+		self.assertEqual(plans.SUITE_ONLY_APPS, ("crm", "helpdesk", "sarathi_agpl_adapter"))
+
+	def test_a_suite_add_on_also_installs_the_agpl_adapter_after_its_apps(self):
+		from sarathi_erp_adapter import plans
+
+		self.assertEqual(plans.apps_for("lite", ["crm"])[-2:], ["crm", "sarathi_agpl_adapter"])
+		# whatever order the add-ons are given in, the apps come in the add-on table's order: hrms, crm, helpdesk, then the adapter
+		both = plans.apps_for("manufacturing", ["helpdesk", "crm", "hr_payroll"])
+		self.assertEqual(both, [*plans.PLANS["manufacturing"].apps, "hrms", "crm", "helpdesk", "sarathi_agpl_adapter"])
+		self.assertNotIn("sarathi_agpl_adapter", plans.apps_for("lite", ["hr_payroll"]))
+
+	def test_needs_suite_says_which_tenants_need_a_suite_server(self):
+		from sarathi_erp_adapter import plans
+
+		self.assertFalse(plans.needs_suite([]))
+		self.assertFalse(plans.needs_suite(["hr_payroll"]))
+		self.assertTrue(plans.needs_suite(["hr_payroll", "crm"]))
+		self.assertTrue(plans.needs_suite(["helpdesk"]))
+
+	def test_the_suite_add_ons_hide_the_modules_of_their_apps(self):
+		"""FCRM, Lead Syncing and Domain Enrichment are CRM v16.10.0's modules (crm/modules.txt); Helpdesk has one, Helpdesk."""
+		from sarathi_erp_adapter import plans
+
+		self.assertEqual(plans.ADDONS["crm"].modules, ("FCRM", "Lead Syncing", "Domain Enrichment"))
+		self.assertEqual(plans.ADDONS["helpdesk"].modules, ("Helpdesk",))
 
 	def test_apps_for_adds_the_chosen_add_ons_after_the_plan_apps(self):
 		from sarathi_erp_adapter import plans
@@ -186,3 +221,38 @@ class TestNoUninstall(IntegrationTestCase):
 			if ".git" in path.parts or "tests" in path.parts:
 				continue
 			self.assertIsNone(forbidden.search(path.read_text()), f"{path} must not uninstall an app")
+
+
+class TestSuiteAddonVisibility(IntegrationTestCase):
+	"""Story P5-14: removing an add-on hides it. Nothing here, or anywhere in the adapter, uninstalls an app (TestNoUninstall)."""
+
+	def hidden_for(self, addons):
+		from sarathi_erp_adapter import plans
+
+		calls = {}
+
+		def record(modules, hidden):
+			calls[hidden] = set(modules)
+
+		conf = {"sarathi_plan": "lite", "sarathi_addons": addons}
+		with mock.patch.object(plans, "_set_modules_hidden", side_effect=record), mock.patch.object(
+			frappe, "conf", frappe._dict(conf)
+		), mock.patch.object(frappe, "clear_cache"):
+			plans.apply()
+		return calls
+
+	def test_a_tenant_without_crm_or_helpdesk_has_their_modules_hidden(self):
+		calls = self.hidden_for([])
+		self.assertTrue({"FCRM", "Lead Syncing", "Domain Enrichment", "Helpdesk"} <= calls[1])
+
+	def test_a_tenant_that_bought_crm_sees_crm_but_not_helpdesk(self):
+		calls = self.hidden_for(["crm"])
+		self.assertTrue({"FCRM", "Lead Syncing", "Domain Enrichment"} <= calls[0])
+		self.assertIn("Helpdesk", calls[1])
+		self.assertNotIn("FCRM", calls[1])
+
+	def test_removing_the_add_on_hides_it_again_and_uninstalls_nothing(self):
+		with mock.patch("frappe.installer.remove_app", create=True) as remove:
+			calls = self.hidden_for([])
+		remove.assert_not_called()
+		self.assertIn("FCRM", calls[1])
