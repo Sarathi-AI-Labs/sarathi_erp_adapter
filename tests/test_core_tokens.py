@@ -166,6 +166,7 @@ def test_capabilities_differ_for_two_users_with_different_roles():
 	assert stock == ["forecasting:read", "planning:read"]
 	assert cap.derive({"Stock User", "Desk User"}, restricted=False) == ["agents:read", "forecasting:read", "planning:read"]  # the Assistant
 	assert set(stock) < set(admin) and "settings:read" in admin and "settings:read" not in stock
+	assert "jobs:support" in admin and "jobs:support" not in stock  # only a System Manager may list failed jobs
 
 
 def test_company_or_territory_restriction_removes_the_tenant_wide_capability_only():

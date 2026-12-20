@@ -90,6 +90,7 @@ def _stock_rows(items: list[str]) -> list[dict]:
 	                        fields=["parent", "default_supplier", "default_warehouse"], order_by="idx desc"):
 		defaults[d.parent] = d  # the first row (lowest idx) wins: it is applied last
 	lead = {i.name: i.lead_time_days for i in frappe.get_all("Item", filters={"name": ["in", items]}, fields=["name", "lead_time_days"])}
+	minimum = {i.name: i.min_order_qty for i in frappe.get_all("Item", filters={"name": ["in", items]}, fields=["name", "min_order_qty"])}
 	rows = []
 	for code in items:
 		b, d = bins.get(code), defaults.get(code)
@@ -101,5 +102,7 @@ def _stock_rows(items: list[str]) -> list[dict]:
 			row["warehouse"] = d.default_warehouse
 		if lead.get(code):
 			row["lead_time_days"] = int(lead[code])
+		if minimum.get(code) and minimum[code] > 0:
+			row["min_order_qty"] = decimal_string(minimum[code])  # the item's own minimum order: Core never proposes less
 		rows.append(row)
 	return rows

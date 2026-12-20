@@ -11,7 +11,7 @@ TENANT_WIDE = "analytics:tenant"
 RESTRICTING_DOCTYPES = ("Company", "Territory")
 
 ROLE_CAPABILITIES: dict[str, tuple[str, ...]] = {
-	"System Manager": (*MODULE_READS, "settings:read", TENANT_WIDE),
+	"System Manager": (*MODULE_READS, "settings:read", "jobs:support", TENANT_WIDE),  # jobs:support: the failed-jobs list for support (Core jobs/support.py)
 	"Accounts Manager": ("analytics:read", TENANT_WIDE),
 	"Accounts User": ("analytics:read",),
 	"Stock Manager": ("forecasting:read", "planning:read", "analytics:read", TENANT_WIDE),

@@ -226,6 +226,13 @@ class TestDemandPage(IntegrationTestCase):
 		stock = [r for r in rows if r["kind"] == "stock"]
 		self.assertEqual(len(stock), 1)
 		self.assertEqual(stock[0]["lead_time_days"], 9)
+		frappe.db.set_value("Item", "P507-DEM1", "min_order_qty", 0)
+		self.addCleanup(frappe.db.set_value, "Item", "P507-DEM1", "min_order_qty", 0)
+		none = [r for r in demand.page(None, 30, 26)["rows"] if r["kind"] == "stock" and r["item_code"] == "P507-DEM1"]
+		self.assertNotIn("min_order_qty", none[0])  # an item with no minimum sends none
+		frappe.db.set_value("Item", "P507-DEM1", "min_order_qty", 25)
+		again = [r for r in demand.page(None, 30, 26)["rows"] if r["kind"] == "stock" and r["item_code"] == "P507-DEM1"]
+		self.assertEqual(again[0]["min_order_qty"], "25")
 		self.assertEqual(set(stock[0]) >= {"item_code", "on_hand", "on_order"}, True)
 
 	def test_a_page_never_exceeds_the_limit_and_a_bad_limit_is_clamped(self):
