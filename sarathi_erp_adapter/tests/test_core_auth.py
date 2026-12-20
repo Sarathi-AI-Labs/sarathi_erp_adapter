@@ -221,3 +221,30 @@ def _item():
 	if not frappe.db.exists("Item", code):
 		frappe.get_doc({"doctype": "Item", "item_code": code, "item_group": "All Item Groups", "stock_uom": "Nos", "is_stock_item": 0, "gst_hsn_code": "85044090"}).insert(ignore_permissions=True)
 	return code
+
+
+class TestConnectFromEnv(IntegrationTestCase):
+	def test_the_connection_is_installed_from_the_environment_and_a_moved_site_keeps_its_adapter_key(self):
+		priv, pub = pair()
+		_, core_pub = pair()
+		self.addCleanup(core_auth.set_keys, "adapter-t-1", priv, "core-t-1", pub, "http://core.invalid")
+		core_auth.set_keys("adapter-t-1", priv, "core-t-1", pub, "http://core.invalid")
+		_, new_core_pub = pair()
+		with mock.patch.dict("os.environ", {"SARATHI_CORE_KEY_ID": "core-t-2", "SARATHI_CORE_PUBLIC_KEY": new_core_pub}, clear=False):
+			core_auth.connect_from_env()
+		doc = frappe.get_single(core_auth.SETTINGS)
+		self.assertEqual((doc.core_key_id, doc.core_public_key, doc.adapter_key_id), ("core-t-2", new_core_pub, "adapter-t-1"))
+		self.assertEqual(doc.core_url, "http://core.invalid")
+		new_priv, _ = pair()
+		env = {"SARATHI_CORE_KEY_ID": "core-t-3", "SARATHI_CORE_PUBLIC_KEY": core_pub, "SARATHI_CORE_URL": "http://core:8080",
+			"SARATHI_ADAPTER_KEY_ID": "adapter-t-9", "SARATHI_ADAPTER_PRIVATE_KEY": new_priv}
+		with mock.patch.dict("os.environ", env, clear=False):
+			core_auth.connect_from_env()
+		doc = frappe.get_single(core_auth.SETTINGS)
+		self.assertEqual((doc.core_url, doc.adapter_key_id, doc.core_key_id), ("http://core:8080", "adapter-t-9", "core-t-3"))
+
+	def test_a_missing_core_key_is_refused(self):
+		with mock.patch.dict("os.environ", {}, clear=True):
+			with self.assertRaises(frappe.ValidationError):
+				core_auth.connect_from_env()
+
