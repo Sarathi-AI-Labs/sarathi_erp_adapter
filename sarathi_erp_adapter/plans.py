@@ -40,14 +40,28 @@ PLANS: dict[str, Plan] = {
 	"manufacturing": Plan("manufacturing", "Sarathi Manufacturing", BOOKS_APPS, ()),
 }
 
-# HR and payroll is installed only for tenants who buy it (hrms). Sales CRM, Customer Support and Team Chat are AGPL apps
-# on the suite image and are out of scope until the licence decision (story P5-10).
+# HR and payroll is installed only for tenants who buy it (hrms), on the base image. Sales CRM (`crm`) and Customer Support
+# (`helpdesk`) are AGPL apps that exist on the suite image only (story P5-10 approved them, P5-14 adds them here): a tenant that
+# buys one lives on a suite server, and `sarathi_agpl_adapter` is installed with them. Their modules are the ones in the apps' own
+# modules.txt (CRM v16.10.0: FCRM, Lead Syncing, Domain Enrichment; Helpdesk v16.3.0: Helpdesk). Raven and Telephony only on request.
 ADDONS: dict[str, Addon] = {
 	# HRMS v16 has no workspace in the "HR" module: its workspaces sit in these modules (issue 160). A test compares the list with the
 	# installed HRMS, so a release that adds a module fails it.
 	"hr_payroll": Addon("hr_payroll", "HR & Payroll", "hrms", ("HR", "Payroll", "Leaves", "Recruitment", "Expenses", "Shift and Attendance",
 	                                                          "Performance", "Tax and Benefits", "Tenure", "HR Setup")),
+	"crm": Addon("crm", "Sales CRM", "crm", ("FCRM", "Lead Syncing", "Domain Enrichment")),
+	"helpdesk": Addon("helpdesk", "Customer Support", "helpdesk", ("Helpdesk",)),
 }
+
+# The add-ons that need a suite server, and every app that exists on the suite image only.
+SUITE_ADDONS = ("crm", "helpdesk")
+AGPL_ADAPTER = "sarathi_agpl_adapter"
+SUITE_ONLY_APPS = ("crm", "helpdesk", AGPL_ADAPTER)
+
+
+def needs_suite(addons: list[str] | tuple[str, ...]) -> bool:
+	"""True if any of the add-ons is an AGPL one, so the tenant must be on a suite server (never a base server)."""
+	return any(a in SUITE_ADDONS for a in addons)
 
 
 def apps_for(plan: str, addons: list[str] | tuple[str, ...] = ()) -> list[str]:
@@ -57,7 +71,11 @@ def apps_for(plan: str, addons: list[str] | tuple[str, ...] = ()) -> list[str]:
 	unknown = [a for a in addons if a not in ADDONS]
 	if unknown:
 		raise ValueError(f"unknown add-on {unknown[0]!r}; expected one of {', '.join(ADDONS)}")
-	return [*PLANS[plan].apps, *(ADDONS[a].app for a in addons)]
+	chosen = [key for key in ADDONS if key in addons]  # the add-on table's order, whatever order they were given in
+	apps = [*PLANS[plan].apps, *(ADDONS[key].app for key in chosen)]
+	if needs_suite(chosen):
+		apps.append(AGPL_ADAPTER)  # last: it adapts the optional apps, so they are installed first
+	return apps
 
 
 def app_installed(app: str) -> bool:
