@@ -20,7 +20,10 @@ def setup() -> None:
 
 
 def after_install() -> None:
+	from sarathi_erp_adapter import india_defaults
+
 	setup()
+	india_defaults.apply()  # new sites only: later customer choices are kept (P7-04)
 
 
 def after_migrate() -> None:
