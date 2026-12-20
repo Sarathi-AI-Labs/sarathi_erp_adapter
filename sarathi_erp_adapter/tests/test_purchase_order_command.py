@@ -97,6 +97,25 @@ class TestPurchaseOrderCommand(IntegrationTestCase):
 		self.assertTrue(frappe.db.exists("ToDo", {"reference_type": "Purchase Order", "reference_name": po.name, "allocated_to": self.boss}))
 		self.assertEqual(frappe.session.user, "Administrator")  # the session is put back
 
+	def test_a_draft_made_by_core_carries_its_command_marker(self):
+		raw = cmd(supplier=SUPPLIER)
+		po = frappe.get_doc("Purchase Order", self.run_command(raw)["document_name"])
+		self.assertEqual((int(po.sarathi_created_by_core), po.sarathi_command_id), (1, raw["command_id"]))
+
+	def test_a_command_refused_after_its_draft_was_inserted_leaves_no_draft_behind(self):
+		from sarathi_erp_adapter import command_api
+
+		command_modes.install()
+		raw = cmd(supplier=SUPPLIER)
+		count = lambda: frappe.db.count("Purchase Order Item", {"item_code": ITEM})  # noqa: E731
+		before = count()
+		with settings({"sarathi_autonomous_commands": ["purchase_order.propose"], "sarathi_approver": self.boss}), \
+				mock.patch.object(command_modes, "approver", side_effect=command_rules.Rejected("no_approver", "no approver")):
+			out = command_api.execute(raw, self.claims)
+		self.assertEqual((out["status"], out["error"]["code"]), ("rejected", "no_approver"))
+		self.assertEqual(count(), before)
+		self.assertEqual(frappe.db.get_value("Sarathi Command Log", raw["command_id"], "status"), "Rejected")
+
 	def test_without_a_named_supplier_the_items_default_supplier_is_used(self):
 		po = frappe.get_doc("Purchase Order", self.run_command(cmd())["document_name"])
 		self.assertEqual(po.supplier, SUPPLIER)

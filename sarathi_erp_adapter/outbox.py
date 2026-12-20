@@ -89,3 +89,18 @@ invoice_submitted = _emit("invoice.submitted", "invoice")
 invoice_cancelled = _emit("invoice.cancelled", "invoice")
 stock_entry_submitted = _emit("stock_entry.submitted", "stock_entry")
 work_order_updated = _emit("work_order.updated", "work_order")
+
+
+def last_sent_event():
+	"""The id of the most recently Sent outbox event, or None. The restore check compares it before and after (scripts/deploy.py)."""
+	rows = frappe.get_all("Sarathi Outbox Event", filters={"status": "Sent"}, fields=["event_id"], order_by="creation desc", limit_page_length=1)
+	return rows[0].event_id if rows else None
+
+
+def utc_text(value) -> str:
+	"""A stored outbox time (naive, in the site's time zone) as the UTC text the contract wants."""
+	from datetime import UTC
+	from zoneinfo import ZoneInfo
+
+	local = frappe.utils.get_datetime(value).replace(tzinfo=ZoneInfo(frappe.utils.get_system_timezone()))
+	return local.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")

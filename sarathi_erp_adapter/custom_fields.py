@@ -19,6 +19,7 @@ DRAFTED_BY_CORE = (
 	"Journal Entry",
 	"Payment Entry",
 	"Stock Entry",
+	"Work Order",
 )
 
 

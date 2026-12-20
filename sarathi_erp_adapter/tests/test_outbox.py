@@ -66,3 +66,19 @@ class TestOutbox(IntegrationTestCase):
 		(row,) = self.rows()
 		self.assertEqual(row.event_type, "stock_entry.submitted")
 		self.assertEqual(json.loads(row.payload)["entry_number"], self.agg)
+
+	def test_occurred_at_is_utc_whatever_time_zone_the_site_keeps(self):
+		from unittest import mock
+
+		with mock.patch.object(frappe.utils, "get_system_timezone", return_value="Asia/Kolkata"):
+			self.assertEqual(outbox.utc_text("2026-12-20 10:30:00"), "2026-12-20T05:00:00Z")
+		with mock.patch.object(frappe.utils, "get_system_timezone", return_value="UTC"):
+			self.assertEqual(outbox.utc_text("2026-12-20 10:30:00"), "2026-12-20T10:30:00Z")
+
+	def test_last_sent_event_names_the_newest_sent_event_or_none(self):
+		before = outbox.last_sent_event()
+		self.assertTrue(before is None or isinstance(before, str))
+		event = outbox.record_event("stock_entry.submitted", "stock_entry", self.agg, {"entry_number": self.agg, "purpose": "Material Transfer", "posting_date": "2026-12-19", "lines": []})
+		frappe.db.set_value("Sarathi Outbox Event", event, {"status": "Sent", "sent_at": frappe.utils.now_datetime()})
+		self.assertEqual(outbox.last_sent_event(), event)
+

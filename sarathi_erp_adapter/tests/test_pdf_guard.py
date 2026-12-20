@@ -37,12 +37,13 @@ class TestPdfGuard(IntegrationTestCase):
 
 	def test_the_generator_is_read_from_the_request_then_the_format_then_print_settings(self):
 		self.assertTrue(pdf_guard.uses_chromium(None, "chrome"))
-		self.assertFalse(pdf_guard.uses_chromium(None, "PlutoPrint"))
+		self.assertTrue(pdf_guard.uses_chromium(None, "PlutoPrint"))  # Frappe falls back from PlutoPrint to Chromium at run time
+		self.assertFalse(pdf_guard.uses_chromium(None, "WeasyPrint"))
 		saved = frappe.db.get_single_value("Print Settings", "pdf_generator")
 		try:
 			frappe.db.set_single_value("Print Settings", "pdf_generator", "chrome")
 			self.assertTrue(pdf_guard.uses_chromium(None, None))
-			frappe.db.set_single_value("Print Settings", "pdf_generator", "PlutoPrint")
+			frappe.db.set_single_value("Print Settings", "pdf_generator", "WeasyPrint")
 			self.assertFalse(pdf_guard.uses_chromium(None, None))
 		finally:
 			frappe.db.set_single_value("Print Settings", "pdf_generator", saved)
@@ -56,3 +57,13 @@ class TestPdfGuard(IntegrationTestCase):
 			# the way Frappe calls it: the whole form dict, which includes the method path as `cmd`
 			self.assertEqual(pdf_guard.download_pdf(cmd="frappe.utils.print_format.download_pdf", doctype="Sales Invoice", name="X", pdf_generator="chrome"), "pdf")
 		original.assert_called_once_with(doctype="Sales Invoice", name="X", pdf_generator="chrome")
+
+	def test_the_multi_document_download_is_held_too(self):
+		self.assertEqual(frappe.get_hooks("override_whitelisted_methods")["frappe.utils.print_format.download_multi_pdf"],
+		                 ["sarathi_erp_adapter.pdf_guard.download_multi_pdf"])
+		from unittest import mock
+
+		with mock.patch("frappe.utils.print_format.download_multi_pdf", return_value="pdf") as original, \
+				mock.patch.object(pdf_guard, "uses_chromium", return_value=True):
+			self.assertEqual(pdf_guard.download_multi_pdf(cmd="x", doctype="Sales Invoice", name='["A"]'), "pdf")
+		original.assert_called_once_with(doctype="Sales Invoice", name='["A"]')
