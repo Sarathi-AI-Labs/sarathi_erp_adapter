@@ -52,6 +52,25 @@
 						document.createTextNode(" · "),
 						$("<span>").text(`Release ${links.release}`)
 					);
+					// The customer's privacy notice and grievance contact (story P7-05): shown only when they have set them.
+					if (links.privacy_notice_url) {
+						$links.append(
+							document.createTextNode(" · "),
+							$("<a>", {
+								href: links.privacy_notice_url,
+								target: "_blank",
+								rel: "noopener",
+							}).text("Privacy notice")
+						);
+					}
+					if (links.grievance_contact) {
+						$links.append(document.createTextNode(" · Grievance contact: "));
+						$links.append(
+							links.grievance_url
+								? $("<a>", { href: links.grievance_url }).text(links.grievance_contact)
+								: $("<span>").text(links.grievance_contact)
+						);
+					}
 					$body.append($links);
 				}
 			}

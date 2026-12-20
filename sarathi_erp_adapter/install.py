@@ -8,7 +8,17 @@ Fields (P1-08), roles (P1-10), the plan (P1-11) and Print Settings (P1-13).
 
 def setup() -> None:
 	"""Bring a site's Sarathi configuration to the state this version of the adapter expects."""
-	from sarathi_erp_adapter import audit_trail, branding, custom_fields, minors, plans, print_settings, roles, service_user
+	from sarathi_erp_adapter import (
+		audit_trail,
+		branding,
+		custom_fields,
+		minors,
+		plans,
+		print_settings,
+		privacy,
+		roles,
+		service_user,
+	)
 
 	branding.apply()
 	custom_fields.apply()
@@ -18,6 +28,7 @@ def setup() -> None:
 	print_settings.apply()
 	audit_trail.apply()  # the books' audit trail is always on (P7-02)
 	minors.apply()  # guardian-consent fields on Employee (P7-07)
+	privacy.apply()  # privacy notice and grievance contact fields on Website Settings (P7-05)
 
 
 def after_install() -> None:

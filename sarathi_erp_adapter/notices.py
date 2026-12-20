@@ -34,14 +34,18 @@ def release() -> str:
 
 
 def links() -> dict:
+	from sarathi_erp_adapter import privacy
+
 	current = release()
 	if current == DEVELOPMENT:
-		return {"release": current, "source_url": f"{REPO}/tree/develop", "notices_url": f"{REPO}/releases"}
-	return {
-		"release": current,
-		"source_url": f"{REPO}/releases/tag/{current}",
-		"notices_url": f"{REPO}/releases/download/{current}/{NOTICES_FILE}",
-	}
+		base = {"release": current, "source_url": f"{REPO}/tree/develop", "notices_url": f"{REPO}/releases"}
+	else:
+		base = {
+			"release": current,
+			"source_url": f"{REPO}/releases/tag/{current}",
+			"notices_url": f"{REPO}/releases/download/{current}/{NOTICES_FILE}",
+		}
+	return {**base, **privacy.get()}  # the customer's privacy notice and grievance contact, empty when not set (story P7-05)
 
 
 @frappe.whitelist(allow_guest=True, methods=["GET"])
@@ -57,11 +61,22 @@ def boot_session(bootinfo) -> None:
 
 def footer_links_html() -> str:
 	data = {key: escape(value, quote=True) for key, value in links().items()}
+	privacy = ""
+	if data["privacy_notice_url"]:
+		privacy += f' · <a href="{data["privacy_notice_url"]}" rel="noopener" target="_blank">Privacy notice</a>'
+	if data["grievance_contact"]:
+		contact = (
+			f'<a href="{data["grievance_url"]}">{data["grievance_contact"]}</a>'
+			if data["grievance_url"]
+			else data["grievance_contact"]
+		)
+		privacy += f" · Grievance contact: {contact}"
 	return (
 		'<span class="sarathi-source-links">'
 		f'<a href="{data["source_url"]}" rel="noopener" target="_blank">Source code</a> · '
 		f'<a href="{data["notices_url"]}" rel="noopener" target="_blank">Open-source notices</a> · '
 		f"Release {data['release']}"
+		f"{privacy}"
 		"</span>"
 	)
 
