@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Desk "About" dialog for Sarathi ERP (story P1-07, architecture section 8.4). Wraps Frappe's dialog: shows the Sarathi ERP
+// Desk "About" dialog for Sarathi AI ERP (story P1-07, architecture section 8.4). Wraps Frappe's dialog: shows the Sarathi AI ERP
 // name and the trademark and non-affiliation sentence, and hides Frappe's own header block (wordmark and social links) so
-// nothing suggests Sarathi ERP is a Frappe product. The version rows stay: they are factual.
+// nothing suggests Sarathi AI ERP is a Frappe product. The version rows stay: they are factual.
 // Story P1-12 (section 8.3) adds the Source code and Open-source notices links with the running release, from
 // frappe.boot.sarathi_links (set by sarathi_erp_adapter.notices.boot_session).
 (function () {
@@ -28,8 +28,8 @@
 			if (!$body.find(".sarathi-about").length) {
 				$body.prepend(
 					`<div class="sarathi-about flex flex-col gap-2 w-full py-3">
-						<img src="/assets/sarathi_erp_adapter/images/sarathi-erp-logo.svg" alt="Sarathi ERP" style="height: 40px; align-self: flex-start;">
-						<p class="text-p-sm text-ink-gray-5 m-0">Sarathi ERP is built on ERPNext.</p>
+						<img src="/assets/sarathi_erp_adapter/images/sarathi-erp-logo.svg" alt="Sarathi AI ERP" style="height: 40px; align-self: flex-start;">
+						<p class="text-p-sm text-ink-gray-5 m-0">Sarathi AI ERP is built on ERPNext.</p>
 					</div>`
 				);
 				$body.append(`<p class="sarathi-about-notice text-p-sm text-ink-gray-5 m-0"></p>`);

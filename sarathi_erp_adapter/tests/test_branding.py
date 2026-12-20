@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Branding tests (story P1-07, architecture section 8.4): Sarathi ERP name, logo, favicon, splash, footer and the
+"""Branding tests (story P1-07, architecture section 8.4): Sarathi AI ERP name, logo, favicon, splash, footer and the
 non-affiliation sentence, set by idempotent code. Run: bench --site <site> run-tests --app sarathi_erp_adapter"""
 
 import re
@@ -28,8 +28,8 @@ class TestBranding(IntegrationTestCase):
 		branding.apply()
 
 	def test_the_product_is_called_sarathi_erp(self):
-		self.assertEqual(website("app_name"), "Sarathi ERP")
-		self.assertEqual(frappe.db.get_single_value("System Settings", "app_name"), "Sarathi ERP")
+		self.assertEqual(website("app_name"), "Sarathi AI ERP")
+		self.assertEqual(frappe.db.get_single_value("System Settings", "app_name"), "Sarathi AI ERP")
 
 	def test_logo_favicon_and_splash_are_sarathi_files_that_exist(self):
 		for field in ("app_logo", "favicon", "splash_image"):
@@ -73,7 +73,7 @@ class TestBranding(IntegrationTestCase):
 
 		frappe.db.set_single_value(WEBSITE, "app_name", "Something Else")
 		install.after_migrate()
-		self.assertEqual(website("app_name"), "Sarathi ERP")
+		self.assertEqual(website("app_name"), "Sarathi AI ERP")
 
 	def test_branding_can_be_applied_before_the_setup_wizard_has_filled_in_the_mandatory_settings(self):
 		"""`bench new-site --install-app` runs after_install on a site whose System Settings has no language or time zone yet."""
@@ -81,5 +81,5 @@ class TestBranding(IntegrationTestCase):
 
 		frappe.db.set_single_value("System Settings", {"language": "", "time_zone": "", "app_name": "Frappe"})
 		branding.apply()
-		self.assertEqual(frappe.db.get_single_value("System Settings", "app_name"), "Sarathi ERP")
+		self.assertEqual(frappe.db.get_single_value("System Settings", "app_name"), "Sarathi AI ERP")
 		self.assertFalse(frappe.db.get_single_value("System Settings", "language"))
