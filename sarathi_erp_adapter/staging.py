@@ -157,6 +157,11 @@ DELETED_TABLES = (
 	"Prepared Report",
 	"Energy Point Log",
 	"Sessions",
+	# the adapter's own logs: event payloads, command requests, signed-token ids and reconciliation reports describe production
+	"Sarathi Outbox Event",
+	"Sarathi Command Log",
+	"Sarathi Token Seen",
+	"Sarathi Reconciliation Report",
 )
 RENAMED = (("Customer", "customer_name", "party"), ("Supplier", "supplier_name", "party"))
 
@@ -455,6 +460,23 @@ def scale_salaries(m: Masker) -> dict:
 	return {"salary records scaled": scaled}
 
 
+CORE_CONNECTION_FIELDS = ("core_url", "adapter_key_id", "core_key_id", "core_public_key")
+
+
+def disconnect_core() -> dict:
+	"""A staging copy must not talk to production's Core: forget where Core is and which keys the pair uses. The adapter's private key
+	lives in `__Auth` and is removed with the other stored secrets; the settings are a Single DocType, which the loops over
+	ordinary DocTypes skip."""
+	from sarathi_erp_adapter import core_auth
+
+	cleared = 0
+	for field in CORE_CONNECTION_FIELDS:
+		if frappe.db.get_single_value(core_auth.SETTINGS, field):
+			frappe.db.set_single_value(core_auth.SETTINGS, field, "")
+			cleared += 1
+	return {"Core connection fields emptied": cleared}
+
+
 def delete_logs() -> dict:
 	deleted = 0
 	for dt in DELETED_TABLES:
@@ -484,6 +506,7 @@ def sanitize(salt: str | None = None) -> dict:
 	frappe.flags.in_migrate = True  # no hooks that send or queue anything while records are renamed
 	report = {}
 	report.update(remove_credentials())
+	report.update(disconnect_core())
 	report.update(rename_records(m))
 	report.update(mask_fields(m))
 	report.update(scale_salaries(m))
