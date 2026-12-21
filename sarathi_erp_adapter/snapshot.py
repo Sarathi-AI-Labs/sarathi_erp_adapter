@@ -26,23 +26,46 @@ def snapshot_page(aggregate_type: str = "invoice", after: str | None = None, lim
 
 
 def page(aggregate_type: str, after: str | None, limit) -> dict:
-	doctype = totals.SOURCES.get(aggregate_type)
-	if not doctype:
+	doctypes = totals.doctypes_for(aggregate_type)
+	if not doctypes:
 		frappe.throw(f"unknown aggregate_type {aggregate_type!r}", frappe.ValidationError)
 	limit = totals.clamp_limit(limit)
-	filters = {"docstatus": ["in", [1, 2]]}
-	if after:
-		filters["name"] = [">", after]
-	names = frappe.get_all(doctype, filters=filters, pluck="name", order_by="name asc", limit=limit)
+	cursor_dt, sep, cursor_name = (after or "").partition("|")
+	start_dt = cursor_dt if sep and cursor_dt in doctypes else doctypes[0]
+	start_after = cursor_name if sep and cursor_dt in doctypes else (after or None)
+	start_idx = doctypes.index(start_dt)
+
 	rows = []
-	for name in names:
-		doc = frappe.get_doc(doctype, name)
-		event_type = "invoice.cancelled" if doc.docstatus == 2 else "invoice.submitted"
-		rows.append({"aggregate_type": aggregate_type, "aggregate_name": name,
-		             "aggregate_version": outbox.current_version(aggregate_type, name),
-		             "payload": translators.translate(event_type, doc.as_dict())})
+	next_cursor = None
+	for idx in range(start_idx, len(doctypes)):
+		remaining = limit - len(rows)
+		doctype = doctypes[idx]
+		filters = {"docstatus": ["in", [1, 2]]}
+		after_here = start_after if idx == start_idx else None
+		if after_here:
+			filters["name"] = [">", after_here]
+		fetch = remaining + 1
+		names = frappe.get_all(doctype, filters=filters, pluck="name", order_by="name asc", limit=fetch)
+		has_more_here = len(names) > remaining
+		picked = names[:remaining]
+		for name in picked:
+			doc = frappe.get_doc(doctype, name)
+			event_type = "invoice.cancelled" if doc.docstatus == 2 else "invoice.submitted"
+			rows.append({"aggregate_type": aggregate_type, "aggregate_name": name,
+			             "aggregate_version": outbox.current_version(aggregate_type, name),
+			             "payload": translators.translate(event_type, doc.as_dict())})
+		if has_more_here and picked:
+			next_cursor = f"{doctype}|{picked[-1]}"
+			break
+		if len(rows) >= limit:
+			# Check if a subsequent doctype has at least one row so we don't emit a dangling cursor.
+			for nxt_dt in doctypes[idx + 1:]:
+				if frappe.get_all(nxt_dt, filters={"docstatus": ["in", [1, 2]]}, pluck="name", order_by="name asc", limit=1):
+					next_cursor = f"{doctype}|{picked[-1]}" if picked else f"{nxt_dt}|"
+					break
+			break
 	frappe.db.commit()  # the versions created for documents that predate the outbox
-	return {"rows": rows, "next": names[-1] if len(names) == limit else None}
+	return {"rows": rows, "next": next_cursor}
 
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])

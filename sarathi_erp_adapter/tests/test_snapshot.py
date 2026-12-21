@@ -92,3 +92,47 @@ class TestSnapshotAndReconcile(IntegrationTestCase):
 		with mock.patch.object(reconcile, "core_totals", side_effect=RuntimeError("Core answered 503")):
 			self.assertEqual(reconcile.run(), "Error")
 		self.assertEqual(frappe.get_last_doc("Sarathi Reconciliation Report").error, "Core answered 503")
+
+	def test_totals_include_both_sales_and_purchase_invoices(self):
+		from sarathi_erp_adapter import totals
+		self.assertEqual(totals.doctypes_for("invoice"), ("Sales Invoice", "Purchase Invoice"))
+
+	def test_snapshot_pages_across_sales_and_purchase_invoices_without_duplicates(self):
+		from sarathi_erp_adapter import totals
+		fake_docs = {
+			"Sales Invoice": [
+				frappe._dict(doctype="Sales Invoice", name="SINV-1", docstatus=1, customer="C1", posting_date="2026-12-21",
+				             currency="INR", net_total=100, total_taxes_and_charges=0, grand_total=100, outstanding_amount=100,
+				             status="Unpaid", is_return=0, items=[frappe._dict(item_code="I1", qty=1, uom="Nos", rate=100, amount=100)]),
+			],
+			"Purchase Invoice": [
+				frappe._dict(doctype="Purchase Invoice", name="PINV-1", docstatus=1, supplier="S1", posting_date="2026-12-21",
+				             currency="INR", net_total=50, total_taxes_and_charges=0, grand_total=50, outstanding_amount=50,
+				             status="Unpaid", is_return=0, items=[frappe._dict(item_code="I1", qty=1, uom="Nos", rate=50, amount=50)]),
+			],
+		}
+		for docs in fake_docs.values():
+			for d in docs:
+				d.as_dict = lambda d=d: dict(d)
+
+		def fake_get_all(doctype, filters=None, pluck=None, order_by=None, limit=None):
+			names = [d.name for d in fake_docs.get(doctype, [])]
+			after = (filters or {}).get("name", [None, None])[1]
+			if after:
+				names = [n for n in names if n > after]
+			return names[:limit]
+
+		def fake_get_doc(doctype, name):
+			return next(d for d in fake_docs[doctype] if d.name == name)
+
+		with mock.patch.object(totals, "doctypes_for", return_value=("Sales Invoice", "Purchase Invoice")), \
+		     mock.patch.object(frappe, "get_all", side_effect=fake_get_all), \
+		     mock.patch.object(frappe, "get_doc", side_effect=fake_get_doc):
+			p1 = snapshot.page("invoice", None, 1)
+			self.assertEqual([r["aggregate_name"] for r in p1["rows"]], ["SINV-1"])
+			self.assertEqual(p1["rows"][0]["payload"]["kind"], "sales")
+			self.assertTrue(p1["next"])
+			p2 = snapshot.page("invoice", p1["next"], 1)
+			self.assertEqual([r["aggregate_name"] for r in p2["rows"]], ["PINV-1"])
+			self.assertEqual(p2["rows"][0]["payload"]["kind"], "purchase")
+			self.assertIsNone(p2["next"])

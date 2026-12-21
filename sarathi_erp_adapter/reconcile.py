@@ -19,10 +19,15 @@ TIMEOUT_SECONDS = 20
 
 def erp_totals() -> dict:
 	out = {}
-	for kind, doctype in totals.SOURCES.items():
-		count, total = frappe.db.sql(
-			f"SELECT COUNT(*), COALESCE(SUM(grand_total), 0) FROM `tab{doctype}` WHERE docstatus IN (1, 2)")[0]
-		out[kind] = {"count": int(count), "total": translators.decimal(total, "total")}
+	for kind in totals.SOURCES:
+		total_count = 0
+		total_sum = totals.money(0)
+		for doctype in totals.doctypes_for(kind):
+			count, total = frappe.db.sql(
+				f"SELECT COUNT(*), COALESCE(SUM(grand_total), 0) FROM `tab{doctype}` WHERE docstatus IN (1, 2)")[0]
+			total_count += int(count)
+			total_sum += totals.money(total)
+		out[kind] = {"count": total_count, "total": translators.decimal(total_sum, "total")}
 	return out
 
 

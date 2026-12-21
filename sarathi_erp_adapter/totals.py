@@ -8,7 +8,14 @@ of their `grand_total`. Which DocTypes make up a type is `SOURCES`: only DocType
 from decimal import Decimal, InvalidOperation
 
 SOURCES: dict[str, str] = {"invoice": "Sales Invoice"}
+INVOICE_DOCTYPES: tuple[str, ...] = ("Sales Invoice", "Purchase Invoice")
 EMPTY = {"count": 0, "total": "0"}
+
+
+def doctypes_for(aggregate_type: str) -> tuple[str, ...]:
+	if aggregate_type == "invoice":
+		return INVOICE_DOCTYPES
+	return (SOURCES[aggregate_type],) if aggregate_type in SOURCES else ()
 
 
 def money(value) -> Decimal:
