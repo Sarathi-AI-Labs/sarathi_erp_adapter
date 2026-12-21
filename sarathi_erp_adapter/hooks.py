@@ -51,6 +51,10 @@ doc_events = {
 		"on_submit": "sarathi_erp_adapter.outbox.invoice_submitted",
 		"on_cancel": "sarathi_erp_adapter.outbox.invoice_cancelled",
 	},
+	"Purchase Invoice": {
+		"on_submit": "sarathi_erp_adapter.outbox.invoice_submitted",
+		"on_cancel": "sarathi_erp_adapter.outbox.invoice_cancelled",
+	},
 	"Stock Entry": {"on_submit": "sarathi_erp_adapter.outbox.stock_entry_submitted"},
 	"Work Order": {"on_update": "sarathi_erp_adapter.outbox.work_order_updated"},
 	# The audit trail of the books cannot be switched off or deleted (Companies (Accounts) Rules 2014, rule 3(1); P7-02).

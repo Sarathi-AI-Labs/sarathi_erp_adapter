@@ -55,8 +55,24 @@ class TestOutbox(IntegrationTestCase):
 	def test_the_hooks_are_registered_for_the_first_three_event_types(self):
 		hooks = frappe.get_hooks("doc_events")
 		self.assertIn("sarathi_erp_adapter.outbox.invoice_submitted", hooks["Sales Invoice"]["on_submit"])
+		self.assertIn("sarathi_erp_adapter.outbox.invoice_submitted", hooks["Purchase Invoice"]["on_submit"])
+		self.assertIn("sarathi_erp_adapter.outbox.invoice_cancelled", hooks["Purchase Invoice"]["on_cancel"])
 		self.assertIn("sarathi_erp_adapter.outbox.stock_entry_submitted", hooks["Stock Entry"]["on_submit"])
 		self.assertIn("sarathi_erp_adapter.outbox.work_order_updated", hooks["Work Order"]["on_update"])
+
+	def test_a_purchase_invoice_hook_writes_an_invoice_event_with_kind_purchase(self):
+		doc = frappe._dict(
+			doctype="Purchase Invoice", name=self.agg, supplier="SUP-1", supplier_name="Acme Supplies",
+			posting_date="2026-12-21", currency="INR", net_total=500, total_taxes_and_charges=90,
+			grand_total=590, outstanding_amount=590, status="Unpaid", is_return=0,
+			items=[frappe._dict(item_code="X-1", item_name="Item X", qty=5, uom="Nos", rate=100, amount=500)],
+		)
+		doc.as_dict = lambda: dict(doc)
+		outbox.invoice_submitted(doc)
+		(row,) = self.rows()
+		self.assertEqual(row.event_type, "invoice.submitted")
+		payload = json.loads(row.payload)
+		self.assertEqual((payload["invoice_number"], payload["kind"], payload["party"]["code"]), (self.agg, "purchase", "SUP-1"))
 
 	def test_a_hook_writes_the_event_for_its_document(self):
 		doc = frappe._dict(doctype="Stock Entry", name=self.agg, purpose="Material Transfer", posting_date="2026-12-19",
