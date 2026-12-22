@@ -85,7 +85,20 @@ def _emit(event_type: str, aggregate_type: str):
 	return hook
 
 
-invoice_submitted = _emit("invoice.submitted", "invoice")
+_emit_invoice_submitted = _emit("invoice.submitted", "invoice")
+
+
+def invoice_submitted(doc, method=None):
+	"""Sales and Purchase Invoices are one `invoice` aggregate keyed by number. ERPNext's default series differ (SINV, PINV), but a
+	custom series can give both the same number, and their versions would merge. Refuse that at submit, with a clear message.
+	Cancelling is never refused: an invoice that already shares a number must stay cancellable."""
+	other = {"Sales Invoice": "Purchase Invoice", "Purchase Invoice": "Sales Invoice"}.get(doc.doctype)
+	if other and frappe.db.exists(other, doc.name):
+		frappe.throw(f"{doc.doctype} {doc.name} has the same number as a {other}. Give the two kinds different naming series: "
+		             "Sarathi tracks invoices by number.", frappe.ValidationError)
+	_emit_invoice_submitted(doc, method)
+
+
 invoice_cancelled = _emit("invoice.cancelled", "invoice")
 stock_entry_submitted = _emit("stock_entry.submitted", "stock_entry")
 work_order_updated = _emit("work_order.updated", "work_order")

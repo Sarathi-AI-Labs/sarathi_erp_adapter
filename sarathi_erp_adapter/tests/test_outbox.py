@@ -74,6 +74,22 @@ class TestOutbox(IntegrationTestCase):
 		payload = json.loads(row.payload)
 		self.assertEqual((payload["invoice_number"], payload["kind"], payload["party"]["code"]), (self.agg, "purchase", "SUP-1"))
 
+	def test_a_sales_and_a_purchase_invoice_with_one_number_are_refused_not_merged(self):
+		"""Both kinds are one `invoice` aggregate keyed by number, so a shared number (a custom naming series) would merge their versions."""
+		from unittest import mock
+
+		doc = frappe._dict(doctype="Purchase Invoice", name=self.agg, supplier="SUP-1", supplier_name="Acme", posting_date="2026-12-21",
+		                   currency="INR", net_total=1, total_taxes_and_charges=0, grand_total=1, outstanding_amount=1, status="Unpaid",
+		                   is_return=0, items=[frappe._dict(item_code="X-1", item_name="X", qty=1, uom="Nos", rate=1, amount=1)])
+		doc.as_dict = lambda: dict(doc)
+		with mock.patch.object(frappe.db, "exists", side_effect=lambda dt, name=None: dt == "Sales Invoice"):
+			with self.assertRaises(frappe.ValidationError) as ctx:
+				outbox.invoice_submitted(doc)
+			self.assertEqual(self.rows(), [])
+			outbox.invoice_cancelled(doc)  # never refused: a clash that already exists must stay cancellable
+		self.assertIn("Sales Invoice", str(ctx.exception))
+		self.assertEqual([r.event_type for r in self.rows()], ["invoice.cancelled"])
+
 	def test_a_hook_writes_the_event_for_its_document(self):
 		doc = frappe._dict(doctype="Stock Entry", name=self.agg, purpose="Material Transfer", posting_date="2026-12-19",
 		                   items=[frappe._dict(item_code="X-1", qty=1, uom="Nos", s_warehouse="A", t_warehouse="B")])
