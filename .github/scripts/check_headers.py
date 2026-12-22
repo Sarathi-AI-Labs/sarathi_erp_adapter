@@ -44,8 +44,8 @@ LICENSE_MARKERS = {
 }
 
 
-# The AGPL text quotes the GPL, so a GPL repo must also show it is not the Affero text (story P5-13).
-LICENSE_FORBIDDEN = {"GPL-3.0-only": ["affero"]}
+# The full GPL and AGPL texts name each other (section 13), so the title, the first line with text, decides (story P5-13).
+LICENSE_TITLE = {"GPL-3.0-only": "gnu general public license", "AGPL-3.0-only": "gnu affero general public license"}
 
 
 def is_source(path: Path) -> bool:
@@ -70,9 +70,9 @@ def check(root: Path, expect: str) -> list[str]:
         missing = [m for m in LICENSE_MARKERS[expect] if m not in text]
         if missing:
             problems.append(f"LICENSE: text does not look like {expect} (missing {missing})")
-        wrong = [m for m in LICENSE_FORBIDDEN.get(expect, []) if m in text]
-        if wrong:
-            problems.append(f"LICENSE: text is not {expect} (it mentions {wrong})")
+        title = next((line.strip() for line in text.splitlines() if line.strip()), "")
+        if expect in LICENSE_TITLE and title != LICENSE_TITLE[expect]:
+            problems.append(f"LICENSE: text is not {expect} (its title is {title!r})")
 
     for dirpath, dirnames, filenames in os.walk(root):
         dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS)
