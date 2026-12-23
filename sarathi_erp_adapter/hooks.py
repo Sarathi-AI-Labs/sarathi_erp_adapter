@@ -78,6 +78,9 @@ scheduler_events = {
 	"daily": ["sarathi_erp_adapter.delivery.cleanup"],
 }
 
+# Clear the Chromium a killed job left behind before the next job of any kind (P8-02, chromium_guard.py).
+before_job = ["sarathi_erp_adapter.chromium_guard.sweep"]
+
 # One Chromium PDF at a time per web process: Frappe's generator races between threads (issue 153, pdf_guard.py).
 override_whitelisted_methods = {
 	"frappe.utils.print_format.download_pdf": "sarathi_erp_adapter.pdf_guard.download_pdf",
