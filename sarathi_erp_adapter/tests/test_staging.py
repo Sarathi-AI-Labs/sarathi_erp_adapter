@@ -139,6 +139,10 @@ class TestCoreDisconnect(IntegrationTestCase):
 		self.assertEqual(report, {"Core connection fields emptied": 4})
 		for field in staging.CORE_CONNECTION_FIELDS:
 			self.assertFalse(frappe.db.get_single_value(core_auth.SETTINGS, field), field)
-		for doctype in ("Sarathi Outbox Event", "Sarathi Command Log", "Sarathi Token Seen", "Sarathi Reconciliation Report"):
+		for doctype in (
+			"Sarathi Outbox Event",
+			"Sarathi Command Log",
+			"Sarathi Token Seen",
+			"Sarathi Reconciliation Report",
+		):
 			self.assertIn(doctype, staging.DELETED_TABLES)
-

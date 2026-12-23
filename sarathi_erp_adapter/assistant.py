@@ -34,12 +34,21 @@ def ask(question) -> dict:
 		frappe.throw(_("You may not use the Sarathi Assistant."), frappe.PermissionError)
 	token = core_auth._sign(user, caps)
 	try:
-		reply = requests.post(f"{settings.core_url.rstrip('/')}/agents/assistant/ask", json={"question": question.strip()},
-		                      headers={"Authorization": f"Bearer {token}"}, timeout=TIMEOUT_SECONDS)
+		reply = requests.post(
+			f"{settings.core_url.rstrip('/')}/agents/assistant/ask",
+			json={"question": question.strip()},
+			headers={"Authorization": f"Bearer {token}"},
+			timeout=TIMEOUT_SECONDS,
+		)
 	except requests.RequestException:
-		frappe.throw(_("The Sarathi Assistant could not be reached. Try again in a moment."), frappe.ValidationError)
+		frappe.throw(
+			_("The Sarathi Assistant could not be reached. Try again in a moment."), frappe.ValidationError
+		)
 	if reply.status_code != 200:
-		frappe.throw(_("The Sarathi Assistant could not answer ({0}).").format(reply.status_code), frappe.ValidationError)
+		frappe.throw(
+			_("The Sarathi Assistant could not answer ({0}).").format(reply.status_code),
+			frappe.ValidationError,
+		)
 	body = reply.json()
 	if not isinstance(body, dict):
 		frappe.throw(_("The Sarathi Assistant sent an answer this page cannot read."), frappe.ValidationError)

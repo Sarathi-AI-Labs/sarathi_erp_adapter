@@ -19,26 +19,87 @@ REMOVED = "[REMOVED]"
 
 # normalised key (lower case, letters and digits only) -> removed when the key CONTAINS any of these
 FIELD_PARTS = (
-	"salary", "grosspay", "netpay", "basicpay", "ctc", "payslip", "wages", "bankaccount", "accountno", "accountnumber", "ifsc",
-	"iban", "swift", "routingnumber", "cardnumber", "cardno", "cvv", "pan", "aadhaar", "aadhar", "uidai", "gstin", "taxid",
-	"passport", "drivinglicen", "voterid", "ssn", "nationalid", "identitynumber", "idnumber", "upi", "password", "secret",
-	"apikey", "token", "privatekey",
+	"salary",
+	"grosspay",
+	"netpay",
+	"basicpay",
+	"ctc",
+	"payslip",
+	"wages",
+	"bankaccount",
+	"accountno",
+	"accountnumber",
+	"ifsc",
+	"iban",
+	"swift",
+	"routingnumber",
+	"cardnumber",
+	"cardno",
+	"cvv",
+	"pan",
+	"aadhaar",
+	"aadhar",
+	"uidai",
+	"gstin",
+	"taxid",
+	"passport",
+	"drivinglicen",
+	"voterid",
+	"ssn",
+	"nationalid",
+	"identitynumber",
+	"idnumber",
+	"upi",
+	"password",
+	"secret",
+	"apikey",
+	"token",
+	"privatekey",
 )
 # keys that contain a rule above by accident ("company" contains "pan"; "expand", "panel", "span" ...) and are harmless
-FIELD_ALLOW = ("company", "panel", "expand", "pantry", "japan", "span", "companyname", "tokenize", "tokenization")
+FIELD_ALLOW = (
+	"company",
+	"panel",
+	"expand",
+	"pantry",
+	"japan",
+	"span",
+	"companyname",
+	"tokenize",
+	"tokenization",
+)
 
 _PAN = re.compile(r"\b[A-Z]{5}[0-9]{4}[A-Z]\b")
 _GSTIN = re.compile(r"\b[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]\b")
 _IFSC = re.compile(r"\b[A-Z]{4}0[A-Z0-9]{6}\b")
 _AADHAAR = re.compile(r"(?<![0-9])[2-9][0-9]{3}[ -]?[0-9]{4}[ -]?[0-9]{4}(?![0-9])")
 _CARD = re.compile(r"(?<![0-9])(?:[0-9][ -]?){13,19}(?![0-9])")
-_ACCOUNT = re.compile(r"(?i)\b(?:a/c|acct?\.?|account)(?:\s*(?:no|number|num|#))?\.?\s*[:\-]?\s*[0-9][0-9 -]{7,22}[0-9]")
+_ACCOUNT = re.compile(
+	r"(?i)\b(?:a/c|acct?\.?|account)(?:\s*(?:no|number|num|#))?\.?\s*[:\-]?\s*[0-9][0-9 -]{7,22}[0-9]"
+)
 
-_VERHOEFF_D = ((0, 1, 2, 3, 4, 5, 6, 7, 8, 9), (1, 2, 3, 4, 0, 6, 7, 8, 9, 5), (2, 3, 4, 0, 1, 7, 8, 9, 5, 6), (3, 4, 0, 1, 2, 8, 9, 5, 6, 7),
-               (4, 0, 1, 2, 3, 9, 5, 6, 7, 8), (5, 9, 8, 7, 6, 0, 4, 3, 2, 1), (6, 5, 9, 8, 7, 1, 0, 4, 3, 2), (7, 6, 5, 9, 8, 2, 1, 0, 4, 3),
-               (8, 7, 6, 5, 9, 3, 2, 1, 0, 4), (9, 8, 7, 6, 5, 4, 3, 2, 1, 0))
-_VERHOEFF_P = ((0, 1, 2, 3, 4, 5, 6, 7, 8, 9), (1, 5, 7, 6, 2, 8, 3, 0, 9, 4), (5, 8, 0, 3, 7, 9, 6, 1, 4, 2), (8, 9, 1, 6, 0, 4, 3, 5, 2, 7),
-               (9, 4, 5, 3, 1, 2, 6, 8, 7, 0), (4, 2, 8, 6, 5, 7, 3, 9, 0, 1), (2, 7, 9, 3, 8, 0, 6, 4, 1, 5), (7, 0, 4, 6, 9, 1, 3, 2, 5, 8))
+_VERHOEFF_D = (
+	(0, 1, 2, 3, 4, 5, 6, 7, 8, 9),
+	(1, 2, 3, 4, 0, 6, 7, 8, 9, 5),
+	(2, 3, 4, 0, 1, 7, 8, 9, 5, 6),
+	(3, 4, 0, 1, 2, 8, 9, 5, 6, 7),
+	(4, 0, 1, 2, 3, 9, 5, 6, 7, 8),
+	(5, 9, 8, 7, 6, 0, 4, 3, 2, 1),
+	(6, 5, 9, 8, 7, 1, 0, 4, 3, 2),
+	(7, 6, 5, 9, 8, 2, 1, 0, 4, 3),
+	(8, 7, 6, 5, 9, 3, 2, 1, 0, 4),
+	(9, 8, 7, 6, 5, 4, 3, 2, 1, 0),
+)
+_VERHOEFF_P = (
+	(0, 1, 2, 3, 4, 5, 6, 7, 8, 9),
+	(1, 5, 7, 6, 2, 8, 3, 0, 9, 4),
+	(5, 8, 0, 3, 7, 9, 6, 1, 4, 2),
+	(8, 9, 1, 6, 0, 4, 3, 5, 2, 7),
+	(9, 4, 5, 3, 1, 2, 6, 8, 7, 0),
+	(4, 2, 8, 6, 5, 7, 3, 9, 0, 1),
+	(2, 7, 9, 3, 8, 0, 6, 4, 1, 5),
+	(7, 0, 4, 6, 9, 1, 3, 2, 5, 8),
+)
 
 
 def verhoeff_valid(number: str) -> bool:
@@ -76,6 +137,7 @@ def _clean_text(text: str, report: dict) -> str:
 				return m.group(0)
 			report[rule] = report.get(rule, 0) + 1
 			return REMOVED
+
 		text = pattern.sub(repl, text)
 
 	sub(_GSTIN, "gstin")  # before PAN: a GSTIN contains one

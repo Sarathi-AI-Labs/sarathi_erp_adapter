@@ -47,8 +47,23 @@ PLANS: dict[str, Plan] = {
 ADDONS: dict[str, Addon] = {
 	# HRMS v16 has no workspace in the "HR" module: its workspaces sit in these modules (issue 160). A test compares the list with the
 	# installed HRMS, so a release that adds a module fails it.
-	"hr_payroll": Addon("hr_payroll", "HR & Payroll", "hrms", ("HR", "Payroll", "Leaves", "Recruitment", "Expenses", "Shift and Attendance",
-	                                                          "Performance", "Tax and Benefits", "Tenure", "HR Setup")),
+	"hr_payroll": Addon(
+		"hr_payroll",
+		"HR & Payroll",
+		"hrms",
+		(
+			"HR",
+			"Payroll",
+			"Leaves",
+			"Recruitment",
+			"Expenses",
+			"Shift and Attendance",
+			"Performance",
+			"Tax and Benefits",
+			"Tenure",
+			"HR Setup",
+		),
+	),
 	"crm": Addon("crm", "Sales CRM", "crm", ("FCRM", "Lead Syncing", "Domain Enrichment")),
 	"helpdesk": Addon("helpdesk", "Customer Support", "helpdesk", ("Helpdesk",)),
 }
@@ -71,7 +86,9 @@ def apps_for(plan: str, addons: list[str] | tuple[str, ...] = ()) -> list[str]:
 	unknown = [a for a in addons if a not in ADDONS]
 	if unknown:
 		raise ValueError(f"unknown add-on {unknown[0]!r}; expected one of {', '.join(ADDONS)}")
-	chosen = [key for key in ADDONS if key in addons]  # the add-on table's order, whatever order they were given in
+	chosen = [
+		key for key in ADDONS if key in addons
+	]  # the add-on table's order, whatever order they were given in
 	apps = [*PLANS[plan].apps, *(ADDONS[key].app for key in chosen)]
 	if needs_suite(chosen):
 		apps.append(AGPL_ADAPTER)  # last: it adapts the optional apps, so they are installed first

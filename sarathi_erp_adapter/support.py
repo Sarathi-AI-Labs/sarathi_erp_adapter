@@ -26,12 +26,26 @@ def _allowed() -> None:
 
 def _reset(names: list[str]) -> int:
 	for name in names:
-		frappe.db.set_value(DOCTYPE, name, {"status": "Pending", "attempt_count": 0, "next_attempt_at": now_datetime(), "last_error": None,
-		                                    "sent_at": None})
+		frappe.db.set_value(
+			DOCTYPE,
+			name,
+			{
+				"status": "Pending",
+				"attempt_count": 0,
+				"next_attempt_at": now_datetime(),
+				"last_error": None,
+				"sent_at": None,
+			},
+		)
 	frappe.db.commit()
 	for name in names:  # after the commit, so the job finds the Pending row
-		frappe.enqueue("sarathi_erp_adapter.delivery.send", queue=delivery.QUEUE, event_id=name,
-		               job_id=f"sarathi-send-{name}", deduplicate=True)
+		frappe.enqueue(
+			"sarathi_erp_adapter.delivery.send",
+			queue=delivery.QUEUE,
+			event_id=name,
+			job_id=f"sarathi-send-{name}",
+			deduplicate=True,
+		)
 	return len(names)
 
 
@@ -40,7 +54,9 @@ def summary() -> dict:
 	"""How many events are in each status, the oldest unsent one, and the newest error."""
 	_allowed()
 	counts = {s: frappe.db.count(DOCTYPE, {"status": s}) for s in ("Pending", "Failed", "Dead", "Sent")}
-	oldest = frappe.db.get_value(DOCTYPE, {"status": ["in", ["Pending", "Failed", "Dead"]]}, "created_at", order_by="created_at asc")
+	oldest = frappe.db.get_value(
+		DOCTYPE, {"status": ["in", ["Pending", "Failed", "Dead"]]}, "created_at", order_by="created_at asc"
+	)
 	return {"counts": counts, "oldest_unsent": str(oldest) if oldest else None}
 
 
@@ -55,7 +71,9 @@ def replay_event(event_id: str) -> dict:
 @frappe.whitelist(methods=["POST"])
 def replay_dead() -> dict:
 	_allowed()
-	names = frappe.get_all(DOCTYPE, {"status": "Dead"}, pluck="name", order_by="created_at asc", limit=MAX_REPLAY)
+	names = frappe.get_all(
+		DOCTYPE, {"status": "Dead"}, pluck="name", order_by="created_at asc", limit=MAX_REPLAY
+	)
 	return {"replayed": _reset(names), "more": frappe.db.count(DOCTYPE, {"status": "Dead"}) > len(names)}
 
 
@@ -69,6 +87,8 @@ def replay_since(since: str) -> dict:
 		frappe.throw(_("Give the time as YYYY-MM-DD HH:MM:SS."), frappe.ValidationError)
 	if start > now_datetime():
 		frappe.throw(_("That time is in the future."), frappe.ValidationError)
-	rows = frappe.get_all(DOCTYPE, {"created_at": [">=", start]}, pluck="name", order_by="created_at asc", limit=MAX_REPLAY)
+	rows = frappe.get_all(
+		DOCTYPE, {"created_at": [">=", start]}, pluck="name", order_by="created_at asc", limit=MAX_REPLAY
+	)
 	more = frappe.db.count(DOCTYPE, {"created_at": [">=", start]}) > len(rows)
 	return {"replayed": _reset(rows), "more": more}

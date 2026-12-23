@@ -61,7 +61,9 @@ def safe_url(value) -> str:
 
 def get() -> dict:
 	"""What to show: {"privacy_notice_url", "grievance_contact", "grievance_url"}; every empty one is an empty string."""
-	if not frappe.get_meta(DOCTYPE).has_field(URL_FIELD):  # before the fields exist (a site that was not migrated yet)
+	if not frappe.get_meta(DOCTYPE).has_field(
+		URL_FIELD
+	):  # before the fields exist (a site that was not migrated yet)
 		return {"privacy_notice_url": "", "grievance_contact": "", "grievance_url": ""}
 	contact = (frappe.db.get_single_value(DOCTYPE, CONTACT_FIELD) or "").strip()
 	email = _EMAIL.search(contact)

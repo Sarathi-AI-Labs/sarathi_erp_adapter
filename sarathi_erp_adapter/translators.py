@@ -61,15 +61,23 @@ def invoice_summary(data: dict, cancelled: bool = False) -> dict:
 	sales = kind == "sales"
 	party_code = _need(data, "customer" if sales else "supplier")
 	party_name = data.get("customer_name" if sales else "supplier_name") or party_code
-	lines = [{
-		"item_code": _need(row, "item_code"), "item_name": row.get("item_name") or row["item_code"],
-		"quantity": decimal(row.get("qty"), "qty"), "unit": row.get("uom") or row.get("stock_uom") or "Nos",
-		"rate": decimal(row.get("rate"), "rate"), "amount": decimal(row.get("amount"), "amount"),
-	} for row in data.get("items") or []]
+	lines = [
+		{
+			"item_code": _need(row, "item_code"),
+			"item_name": row.get("item_name") or row["item_code"],
+			"quantity": decimal(row.get("qty"), "qty"),
+			"unit": row.get("uom") or row.get("stock_uom") or "Nos",
+			"rate": decimal(row.get("rate"), "rate"),
+			"amount": decimal(row.get("amount"), "amount"),
+		}
+		for row in data.get("items") or []
+	]
 	if not lines:
 		raise TranslationError("an invoice needs at least one line")
 	out = {
-		"invoice_number": _need(data, "name"), "kind": kind, "party": {"code": party_code, "name": party_name},
+		"invoice_number": _need(data, "name"),
+		"kind": kind,
+		"party": {"code": party_code, "name": party_name},
 		"posting_date": day(_need(data, "posting_date"), "posting_date"),
 		"currency": _need(data, "currency"),
 		"net_total": decimal(data.get("net_total"), "net_total"),
@@ -77,7 +85,8 @@ def invoice_summary(data: dict, cancelled: bool = False) -> dict:
 		"grand_total": decimal(data.get("grand_total"), "grand_total"),
 		"outstanding_amount": decimal(data.get("outstanding_amount"), "outstanding_amount"),
 		"status": "cancelled" if cancelled else _STATUS.get(data.get("status"), "submitted"),
-		"is_return": bool(data.get("is_return")), "lines": lines,
+		"is_return": bool(data.get("is_return")),
+		"lines": lines,
 	}
 	if data.get("due_date"):
 		out["due_date"] = day(data["due_date"], "due_date")
@@ -87,15 +96,27 @@ def invoice_summary(data: dict, cancelled: bool = False) -> dict:
 
 
 # ERPNext Work Order `status` -> contract WorkOrderSummary.status
-_WO_STATUS = {"Draft": "draft", "Submitted": "not_started", "Not Started": "not_started", "In Process": "in_process",
-              "Completed": "completed", "Stopped": "stopped", "Closed": "closed", "Cancelled": "cancelled"}
+_WO_STATUS = {
+	"Draft": "draft",
+	"Submitted": "not_started",
+	"Not Started": "not_started",
+	"In Process": "in_process",
+	"Completed": "completed",
+	"Stopped": "stopped",
+	"Closed": "closed",
+	"Cancelled": "cancelled",
+}
 
 
 def stock_entry_summary(data: dict) -> dict:
 	"""contract StockEntrySummary from a Stock Entry."""
 	lines = []
 	for row in data.get("items") or []:
-		line = {"item_code": _need(row, "item_code"), "quantity": decimal(row.get("qty"), "qty"), "unit": _need(row, "uom")}
+		line = {
+			"item_code": _need(row, "item_code"),
+			"quantity": decimal(row.get("qty"), "qty"),
+			"unit": _need(row, "uom"),
+		}
 		if row.get("s_warehouse"):
 			line["from_warehouse"] = row["s_warehouse"]
 		if row.get("t_warehouse"):
@@ -103,8 +124,12 @@ def stock_entry_summary(data: dict) -> dict:
 		lines.append(line)
 	if not lines:
 		raise TranslationError("a stock entry without lines cannot be sent")
-	out = {"entry_number": _need(data, "name"), "purpose": data.get("purpose") or _need(data, "stock_entry_type"),
-	       "posting_date": day(data.get("posting_date"), "posting_date"), "lines": lines}
+	out = {
+		"entry_number": _need(data, "name"),
+		"purpose": data.get("purpose") or _need(data, "stock_entry_type"),
+		"posting_date": day(data.get("posting_date"), "posting_date"),
+		"lines": lines,
+	}
 	if data.get("work_order"):
 		out["work_order"] = data["work_order"]
 	return out
@@ -115,8 +140,13 @@ def work_order_summary(data: dict) -> dict:
 	status = data.get("status")
 	if status not in _WO_STATUS:
 		raise TranslationError(f"status: {status!r} is not a work order status")
-	out = {"work_order_number": _need(data, "name"), "item_code": _need(data, "production_item"), "quantity": decimal(data.get("qty"), "qty"),
-	       "produced_quantity": decimal(data.get("produced_qty"), "produced_qty"), "status": _WO_STATUS[status]}
+	out = {
+		"work_order_number": _need(data, "name"),
+		"item_code": _need(data, "production_item"),
+		"quantity": decimal(data.get("qty"), "qty"),
+		"produced_quantity": decimal(data.get("produced_qty"), "produced_qty"),
+		"status": _WO_STATUS[status],
+	}
 	if data.get("planned_start_date"):
 		out["planned_start_date"] = day(data["planned_start_date"], "planned_start_date")
 	return out

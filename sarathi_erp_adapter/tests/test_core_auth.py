@@ -16,13 +16,17 @@ from sarathi_erp_adapter import core_auth, core_tokens
 
 def pair():
 	k = Ed25519PrivateKey.generate()
-	return (base64.b64encode(k.private_bytes(Encoding.Raw, PrivateFormat.Raw, NoEncryption())).decode(),
-	        base64.b64encode(k.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)).decode())
+	return (
+		base64.b64encode(k.private_bytes(Encoding.Raw, PrivateFormat.Raw, NoEncryption())).decode(),
+		base64.b64encode(k.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)).decode(),
+	)
 
 
 def make_user(email, roles):
 	if not frappe.db.exists("User", email):
-		frappe.get_doc({"doctype": "User", "email": email, "first_name": email.split("@")[0], "send_welcome_email": 0}).insert(ignore_permissions=True)
+		frappe.get_doc(
+			{"doctype": "User", "email": email, "first_name": email.split("@")[0], "send_welcome_email": 0}
+		).insert(ignore_permissions=True)
 	user = frappe.get_doc("User", email)
 	user.roles = []
 	for r in roles:
@@ -36,7 +40,9 @@ def _drop_orphans_of_deleted_test_companies():
 	create its chart of accounts (no default receivable account, "Party Account None currency"). Remove what belongs to a test company
 	that no longer exists."""
 	for dt in ("Account", "Cost Center", "Warehouse"):
-		for co in frappe.get_all(dt, {"company": ["like", "P4%"]}, pluck="company", distinct=True) + frappe.get_all(dt, {"company": "P508 Co"}, pluck="company", distinct=True):
+		for co in frappe.get_all(
+			dt, {"company": ["like", "P4%"]}, pluck="company", distinct=True
+		) + frappe.get_all(dt, {"company": "P508 Co"}, pluck="company", distinct=True):
 			if not frappe.db.exists("Company", co):
 				frappe.db.delete(dt, {"company": co})
 
@@ -47,22 +53,35 @@ def purge_fixtures(since):
 	frappe.set_user("Administrator")
 	companies = frappe.get_all("Company", {"company_name": ["like", "P4%"]}, pluck="name")
 	companies += frappe.get_all("Company", {"company_name": "P508 Co"}, pluck="name")
-	boms = frappe.get_all("BOM", {"company": ["in", companies or [""]]}, pluck="name") + frappe.get_all("BOM", {"item": ["like", "P414-%"]}, pluck="name")
+	boms = frappe.get_all("BOM", {"company": ["in", companies or [""]]}, pluck="name") + frappe.get_all(
+		"BOM", {"item": ["like", "P414-%"]}, pluck="name"
+	)
 	for bom in dict.fromkeys(boms):  # a BOM blocks deleting its company, so these go first
 		frappe.db.set_value("BOM", bom, "docstatus", 2)
 		frappe.delete_doc("BOM", bom, force=1, ignore_permissions=True, delete_permanently=True)
 	for co in companies:
 		for n in frappe.get_all("Sales Invoice", {"company": co}, pluck="name"):
-			frappe.db.set_value("Sales Invoice", n, "docstatus", 0)  # a test sets 1 without posting; deleting needs a draft
+			frappe.db.set_value(
+				"Sales Invoice", n, "docstatus", 0
+			)  # a test sets 1 without posting; deleting needs a draft
 			frappe.delete_doc("Sales Invoice", n, force=1, ignore_permissions=True, delete_permanently=True)
-		for a in frappe.get_all("Dynamic Link", {"link_doctype": "Company", "link_name": co, "parenttype": "Address"}, pluck="parent"):
+		for a in frappe.get_all(
+			"Dynamic Link",
+			{"link_doctype": "Company", "link_name": co, "parenttype": "Address"},
+			pluck="parent",
+		):
 			frappe.delete_doc("Address", a, force=1, ignore_permissions=True, delete_permanently=True)
 		frappe.delete_doc("Company", co, force=1, ignore_permissions=True, delete_permanently=True)
 	_drop_orphans_of_deleted_test_companies()
 	for wo in frappe.get_all("Work Order", {"production_item": "P414-ITEM"}, pluck="name"):
 		frappe.db.delete("ToDo", {"reference_type": "Work Order", "reference_name": wo})
 		frappe.delete_doc("Work Order", wo, force=1, ignore_permissions=True, delete_permanently=True)
-	for dt in ("Sarathi Outbox Event", "Sarathi Aggregate Version", "Sarathi Token Seen", "Sarathi Command Log"):
+	for dt in (
+		"Sarathi Outbox Event",
+		"Sarathi Aggregate Version",
+		"Sarathi Token Seen",
+		"Sarathi Command Log",
+	):
 		if frappe.db.table_exists(dt):
 			frappe.db.delete(dt, {"creation": [">=", since]})
 	frappe.db.delete("User Permission", {"user": ["like", "p508.%"]})
@@ -70,7 +89,12 @@ def purge_fixtures(since):
 	users += frappe.get_all("User", {"name": ["like", "p508.%@example.com"]}, pluck="name")
 	for u in users:
 		frappe.delete_doc("User", u, force=1, ignore_permissions=True, delete_permanently=True)
-	for dt, n in (("Item", "P414-ITEM"), ("Item", "P414-RAW"), ("Item", "P414-NOBOM"), ("Customer", "P414 Customer")):
+	for dt, n in (
+		("Item", "P414-ITEM"),
+		("Item", "P414-RAW"),
+		("Item", "P414-NOBOM"),
+		("Customer", "P414 Customer"),
+	):
 		if frappe.db.exists(dt, n):
 			frappe.delete_doc(dt, n, force=1, ignore_permissions=True, delete_permanently=True)
 	frappe.db.commit()
@@ -98,7 +122,10 @@ class TestCoreAuth(IntegrationTestCase):
 		return forge(self.core_priv, user, frappe.local.site, **kw)
 
 	def test_the_private_key_is_encrypted_at_rest_and_never_in_the_document_value(self):
-		raw = frappe.db.sql("select value from `tabSingles` where doctype=%s and field=%s", ("Sarathi Core Settings", "adapter_private_key"))
+		raw = frappe.db.sql(
+			"select value from `tabSingles` where doctype=%s and field=%s",
+			("Sarathi Core Settings", "adapter_private_key"),
+		)
 		self.assertNotIn(self.adapter_priv, str(raw))
 		self.assertEqual(core_auth._settings().get_password("adapter_private_key"), self.adapter_priv)
 
@@ -109,7 +136,9 @@ class TestCoreAuth(IntegrationTestCase):
 		for u in (stock, boss):
 			frappe.set_user(u)
 			out[u] = core_auth.issue_token()
-		self.assertEqual(out[stock]["capabilities"], ["agents:read", "forecasting:read", "planning:read"])  # agents:read: every Desk User may ask the assistant
+		self.assertEqual(
+			out[stock]["capabilities"], ["agents:read", "forecasting:read", "planning:read"]
+		)  # agents:read: every Desk User may ask the assistant
 		self.assertIn("settings:read", out[boss]["capabilities"])
 		claims = json.loads(core_tokens._unb64(out[stock]["token"].split(".")[1]))
 		self.assertEqual((claims["user"], claims["tenant"]), (stock, frappe.local.site))
@@ -121,18 +150,33 @@ class TestCoreAuth(IntegrationTestCase):
 
 	def test_fetching_records_needs_the_records_capability_not_just_any_core_token(self):
 		user = make_user("p414.cap@example.com", ["Stock User"])
-		with self.assertRaises(frappe.PermissionError):  # a token Core made for forecasting does not open a person's records
+		with self.assertRaises(
+			frappe.PermissionError
+		):  # a token Core made for forecasting does not open a person's records
 			core_auth.verified_user(self.core_token(user, caps=("forecasting:read",)), "records:read")
-		self.assertEqual(core_auth.verified_user(self.core_token(user, caps=("records:read",)), "records:read"), user)
+		self.assertEqual(
+			core_auth.verified_user(self.core_token(user, caps=("records:read",)), "records:read"), user
+		)
 
 	def test_what_core_fetches_has_salary_bank_and_identity_values_removed_and_the_session_is_put_back(self):
 		from unittest import mock
 
-		rows = [{"name": "X-1", "customer_name": "Asha Traders", "remarks": "pay a/c no 123456789012 ", "pan": "ABCDE1234F", "grand_total": 10.5,
-		         "modified": frappe.utils.now_datetime()}]
+		rows = [
+			{
+				"name": "X-1",
+				"customer_name": "Asha Traders",
+				"remarks": "pay a/c no 123456789012 ",
+				"pan": "ABCDE1234F",
+				"grand_total": 10.5,
+				"modified": frappe.utils.now_datetime(),
+			}
+		]
 		before = frappe.session.user
-		with mock.patch.object(core_auth, "bearer", return_value="t"), mock.patch.object(core_auth, "verified_user", return_value="Administrator"), \
-				mock.patch.object(core_auth, "list_records", return_value=rows):
+		with (
+			mock.patch.object(core_auth, "bearer", return_value="t"),
+			mock.patch.object(core_auth, "verified_user", return_value="Administrator"),
+			mock.patch.object(core_auth, "list_records", return_value=rows),
+		):
 			out = core_auth.fetch_records("Sales Invoice")
 		text = json.dumps(out)
 		self.assertNotIn("ABCDE1234F", text)
@@ -174,10 +218,14 @@ class TestCoreAuth(IntegrationTestCase):
 		a, b = _company("P414 Co A", "PA"), _company("P414 Co B", "PB")
 		inv_a, inv_b = _invoice(a), _invoice(b)
 		user = make_user("p414.accounts@example.com", ["Accounts User"])
-		frappe.get_doc({"doctype": "User Permission", "user": user, "allow": "Company", "for_value": a}).insert(ignore_permissions=True)
+		frappe.get_doc(
+			{"doctype": "User Permission", "user": user, "allow": "Company", "for_value": a}
+		).insert(ignore_permissions=True)
 		frappe.clear_cache(user=user)
 		frappe.set_user(user)
-		names = {r["name"] for r in core_auth.list_records("Sales Invoice", fields=["name", "company"], limit=100)}
+		names = {
+			r["name"] for r in core_auth.list_records("Sales Invoice", fields=["name", "company"], limit=100)
+		}
 		self.assertIn(inv_a, names)
 		self.assertNotIn(inv_b, names)
 
@@ -186,7 +234,9 @@ class TestCoreAuth(IntegrationTestCase):
 		from unittest import mock
 
 		def headers(values):
-			return mock.patch.object(frappe, "get_request_header", side_effect=lambda key, default=None: values.get(key, default))
+			return mock.patch.object(
+				frappe, "get_request_header", side_effect=lambda key, default=None: values.get(key, default)
+			)
 
 		with headers({"X-Sarathi-Core-Token": " a.b.c "}):
 			self.assertEqual(core_auth.bearer(), "a.b.c")
@@ -201,16 +251,39 @@ class TestCoreAuth(IntegrationTestCase):
 def _company(name, abbr):
 	if frappe.db.exists("Company", name):
 		return name
-	return frappe.get_doc({"doctype": "Company", "company_name": name, "abbr": abbr, "default_currency": "INR", "country": "India"}).insert(ignore_permissions=True).name
+	return (
+		frappe.get_doc(
+			{
+				"doctype": "Company",
+				"company_name": name,
+				"abbr": abbr,
+				"default_currency": "INR",
+				"country": "India",
+			}
+		)
+		.insert(ignore_permissions=True)
+		.name
+	)
 
 
 def _invoice(company):
 	cust = "P414 Customer"
 	if not frappe.db.exists("Customer", cust):
-		frappe.get_doc({"doctype": "Customer", "customer_name": cust, "customer_type": "Company"}).insert(ignore_permissions=True)
-	inv = frappe.get_doc({"doctype": "Sales Invoice", "company": company, "customer": cust, "posting_date": "2026-12-19",
-	                      "due_date": "2026-12-31", "currency": "INR", "set_posting_time": 1,
-	                      "items": [{"item_code": _item(), "qty": 1, "rate": 100}]})
+		frappe.get_doc({"doctype": "Customer", "customer_name": cust, "customer_type": "Company"}).insert(
+			ignore_permissions=True
+		)
+	inv = frappe.get_doc(
+		{
+			"doctype": "Sales Invoice",
+			"company": company,
+			"customer": cust,
+			"posting_date": "2026-12-19",
+			"due_date": "2026-12-31",
+			"currency": "INR",
+			"set_posting_time": 1,
+			"items": [{"item_code": _item(), "qty": 1, "rate": 100}],
+		}
+	)
 	inv.flags.ignore_mandatory = True
 	inv.insert(ignore_permissions=True)
 	return inv.name
@@ -219,7 +292,16 @@ def _invoice(company):
 def _item():
 	code = "P414-ITEM"
 	if not frappe.db.exists("Item", code):
-		frappe.get_doc({"doctype": "Item", "item_code": code, "item_group": "All Item Groups", "stock_uom": "Nos", "is_stock_item": 0, "gst_hsn_code": "85044090"}).insert(ignore_permissions=True)
+		frappe.get_doc(
+			{
+				"doctype": "Item",
+				"item_code": code,
+				"item_group": "All Item Groups",
+				"stock_uom": "Nos",
+				"is_stock_item": 0,
+				"gst_hsn_code": "85044090",
+			}
+		).insert(ignore_permissions=True)
 	return code
 
 
@@ -230,21 +312,35 @@ class TestConnectFromEnv(IntegrationTestCase):
 		self.addCleanup(core_auth.set_keys, "adapter-t-1", priv, "core-t-1", pub, "http://core.invalid")
 		core_auth.set_keys("adapter-t-1", priv, "core-t-1", pub, "http://core.invalid")
 		_, new_core_pub = pair()
-		with mock.patch.dict("os.environ", {"SARATHI_CORE_KEY_ID": "core-t-2", "SARATHI_CORE_PUBLIC_KEY": new_core_pub}, clear=False):
+		with mock.patch.dict(
+			"os.environ",
+			{"SARATHI_CORE_KEY_ID": "core-t-2", "SARATHI_CORE_PUBLIC_KEY": new_core_pub},
+			clear=False,
+		):
 			core_auth.connect_from_env()
 		doc = frappe.get_single(core_auth.SETTINGS)
-		self.assertEqual((doc.core_key_id, doc.core_public_key, doc.adapter_key_id), ("core-t-2", new_core_pub, "adapter-t-1"))
+		self.assertEqual(
+			(doc.core_key_id, doc.core_public_key, doc.adapter_key_id),
+			("core-t-2", new_core_pub, "adapter-t-1"),
+		)
 		self.assertEqual(doc.core_url, "http://core.invalid")
 		new_priv, _ = pair()
-		env = {"SARATHI_CORE_KEY_ID": "core-t-3", "SARATHI_CORE_PUBLIC_KEY": core_pub, "SARATHI_CORE_URL": "http://core:8080",
-			"SARATHI_ADAPTER_KEY_ID": "adapter-t-9", "SARATHI_ADAPTER_PRIVATE_KEY": new_priv}
+		env = {
+			"SARATHI_CORE_KEY_ID": "core-t-3",
+			"SARATHI_CORE_PUBLIC_KEY": core_pub,
+			"SARATHI_CORE_URL": "http://core:8080",
+			"SARATHI_ADAPTER_KEY_ID": "adapter-t-9",
+			"SARATHI_ADAPTER_PRIVATE_KEY": new_priv,
+		}
 		with mock.patch.dict("os.environ", env, clear=False):
 			core_auth.connect_from_env()
 		doc = frappe.get_single(core_auth.SETTINGS)
-		self.assertEqual((doc.core_url, doc.adapter_key_id, doc.core_key_id), ("http://core:8080", "adapter-t-9", "core-t-3"))
+		self.assertEqual(
+			(doc.core_url, doc.adapter_key_id, doc.core_key_id),
+			("http://core:8080", "adapter-t-9", "core-t-3"),
+		)
 
 	def test_a_missing_core_key_is_refused(self):
 		with mock.patch.dict("os.environ", {}, clear=True):
 			with self.assertRaises(frappe.ValidationError):
 				core_auth.connect_from_env()
-

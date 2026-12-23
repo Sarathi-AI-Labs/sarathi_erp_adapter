@@ -10,7 +10,14 @@ from sarathi_erp_adapter import audit_trail
 
 def setter(doctype, value, name=None):
 	return frappe.get_doc(
-		{"doctype": "Property Setter", "doc_type": doctype, "doctype_or_field": "DocType", "property": "track_changes", "value": value, "property_type": "Check"}
+		{
+			"doctype": "Property Setter",
+			"doc_type": doctype,
+			"doctype_or_field": "DocType",
+			"property": "track_changes",
+			"value": value,
+			"property_type": "Check",
+		}
 	)
 
 
@@ -29,7 +36,9 @@ class TestAuditTrail(IntegrationTestCase):
 		audit_trail.apply()
 		self.assertTrue(frappe.get_meta("Dunning").track_changes)
 		audit_trail.apply()  # idempotent
-		self.assertEqual(frappe.db.count("Property Setter", {"doc_type": "Dunning", "property": "track_changes"}), 1)
+		self.assertEqual(
+			frappe.db.count("Property Setter", {"doc_type": "Dunning", "property": "track_changes"}), 1
+		)
 
 	def test_a_property_setter_that_turns_it_off_is_refused(self):
 		with self.assertRaises(frappe.ValidationError) as caught:
@@ -39,7 +48,9 @@ class TestAuditTrail(IntegrationTestCase):
 
 	def test_the_setter_that_keeps_it_on_cannot_be_removed(self):
 		audit_trail.apply()
-		name = frappe.db.get_value("Property Setter", {"doc_type": "Journal Entry", "property": "track_changes"})
+		name = frappe.db.get_value(
+			"Property Setter", {"doc_type": "Journal Entry", "property": "track_changes"}
+		)
 		self.assertTrue(name)
 		with self.assertRaises(frappe.ValidationError):
 			frappe.delete_doc("Property Setter", name, ignore_permissions=True, force=True)
@@ -51,8 +62,12 @@ class TestAuditTrail(IntegrationTestCase):
 		self.addCleanup(frappe.delete_doc, "Property Setter", doc.name, force=True, ignore_permissions=True)
 
 	def test_change_history_of_the_books_cannot_be_deleted_but_other_history_can(self):
-		books = frappe.get_doc({"doctype": "Version", "ref_doctype": "Sales Invoice", "docname": "SINV-X", "data": "{}"}).insert(ignore_permissions=True)
-		other = frappe.get_doc({"doctype": "Version", "ref_doctype": "ToDo", "docname": "TD-X", "data": "{}"}).insert(ignore_permissions=True)
+		books = frappe.get_doc(
+			{"doctype": "Version", "ref_doctype": "Sales Invoice", "docname": "SINV-X", "data": "{}"}
+		).insert(ignore_permissions=True)
+		other = frappe.get_doc(
+			{"doctype": "Version", "ref_doctype": "ToDo", "docname": "TD-X", "data": "{}"}
+		).insert(ignore_permissions=True)
 		with self.assertRaises(frappe.ValidationError):
 			frappe.delete_doc("Version", books.name, ignore_permissions=True, force=True)
 		frappe.delete_doc("Version", other.name, ignore_permissions=True, force=True)

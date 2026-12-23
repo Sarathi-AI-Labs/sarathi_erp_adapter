@@ -11,19 +11,38 @@ from sarathi_erp_adapter import minors
 
 def employee(years_old, **extra):
 	dob = add_years(getdate(nowdate()), -years_old)
-	return frappe._dict({"doctype": "Employee", "date_of_birth": dob, "sarathi_guardian_consent": 0, "sarathi_guardian_consent_date": None, "sarathi_guardian_consent_ref": None, **extra})
+	return frappe._dict(
+		{
+			"doctype": "Employee",
+			"date_of_birth": dob,
+			"sarathi_guardian_consent": 0,
+			"sarathi_guardian_consent_date": None,
+			"sarathi_guardian_consent_ref": None,
+			**extra,
+		}
+	)
 
 
-CONSENT = {"sarathi_guardian_consent": 1, "sarathi_guardian_consent_date": nowdate(), "sarathi_guardian_consent_ref": "Parent letter 17"}
+CONSENT = {
+	"sarathi_guardian_consent": 1,
+	"sarathi_guardian_consent_date": nowdate(),
+	"sarathi_guardian_consent_ref": "Parent letter 17",
+}
 
 
 class TestMinors(IntegrationTestCase):
 	def test_the_fields_exist_after_apply_and_apply_is_idempotent(self):
 		minors.apply()
 		minors.apply()
-		for name in ("sarathi_guardian_consent", "sarathi_guardian_consent_date", "sarathi_guardian_consent_ref"):
+		for name in (
+			"sarathi_guardian_consent",
+			"sarathi_guardian_consent_date",
+			"sarathi_guardian_consent_ref",
+		):
 			self.assertTrue(frappe.db.exists("Custom Field", f"Employee-{name}"), name)
-		self.assertEqual(frappe.db.count("Custom Field", {"dt": "Employee", "fieldname": "sarathi_guardian_consent"}), 1)
+		self.assertEqual(
+			frappe.db.count("Custom Field", {"dt": "Employee", "fieldname": "sarathi_guardian_consent"}), 1
+		)
 
 	def test_an_adult_needs_nothing(self):
 		minors.validate(employee(18))
@@ -41,7 +60,11 @@ class TestMinors(IntegrationTestCase):
 		self.assertIn("guardian", str(caught.exception).lower())
 
 	def test_consent_needs_the_tick_the_date_and_the_reference(self):
-		for missing in ("sarathi_guardian_consent", "sarathi_guardian_consent_date", "sarathi_guardian_consent_ref"):
+		for missing in (
+			"sarathi_guardian_consent",
+			"sarathi_guardian_consent_date",
+			"sarathi_guardian_consent_ref",
+		):
 			with self.subTest(missing=missing), self.assertRaises(frappe.ValidationError):
 				minors.validate(employee(16, **{**CONSENT, missing: None}))
 		minors.validate(employee(16, **CONSENT))
@@ -56,8 +79,16 @@ class TestMinors(IntegrationTestCase):
 		minors.validate(frappe._dict({"date_of_birth": None}))
 
 	def test_saving_a_real_employee_under_18_without_consent_is_refused_by_the_hook(self):
-		doc = frappe.get_doc({"doctype": "Employee", "first_name": "Minor Test", "gender": "Male", "date_of_birth": add_years(getdate(nowdate()), -16),
-			"date_of_joining": nowdate(), "company": frappe.db.get_value("Company", {}, "name")})
+		doc = frappe.get_doc(
+			{
+				"doctype": "Employee",
+				"first_name": "Minor Test",
+				"gender": "Male",
+				"date_of_birth": add_years(getdate(nowdate()), -16),
+				"date_of_joining": nowdate(),
+				"company": frappe.db.get_value("Company", {}, "name"),
+			}
+		)
 		with self.assertRaises(frappe.ValidationError) as caught:
 			doc.insert(ignore_permissions=True)
 		self.assertIn("guardian", str(caught.exception).lower())

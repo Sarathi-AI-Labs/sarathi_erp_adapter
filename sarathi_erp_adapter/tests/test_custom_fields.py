@@ -21,7 +21,10 @@ FIELDS = ("sarathi_section", "sarathi_created_by_core", "sarathi_command_id")
 def rows():
 	"""Every Sarathi Custom Field as comparable dicts, without the audit columns."""
 	out = frappe.get_all(
-		"Custom Field", filters={"fieldname": ["like", "sarathi%"], "dt": ["in", list(DOCTYPES)]}, fields=["*"], order_by="name"
+		"Custom Field",
+		filters={"fieldname": ["like", "sarathi%"], "dt": ["in", list(DOCTYPES)]},
+		fields=["*"],
+		order_by="name",
 	)
 	return [
 		{k: v for k, v in r.items() if k not in ("modified", "creation", "modified_by", "owner", "idx")}

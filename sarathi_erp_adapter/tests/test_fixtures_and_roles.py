@@ -109,10 +109,18 @@ class TestRoles(IntegrationTestCase):
 		from sarathi_erp_adapter import service_user
 
 		self.assertEqual(frappe.db.count("DocPerm", {"role": ROLE}), 0)
-		rows = frappe.get_all("Custom DocPerm", {"role": ROLE}, ["parent", "read", "write", "create", "delete", "submit", "cancel", "amend"])
+		rows = frappe.get_all(
+			"Custom DocPerm",
+			{"role": ROLE},
+			["parent", "read", "write", "create", "delete", "submit", "cancel", "amend"],
+		)
 		self.assertEqual({r.parent for r in rows}, set(service_user.GRANTS))
 		for r in rows:
-			given = {right for right in ("read", "write", "create", "delete", "submit", "cancel", "amend") if r[right]}
+			given = {
+				right
+				for right in ("read", "write", "create", "delete", "submit", "cancel", "amend")
+				if r[right]
+			}
 			self.assertEqual(given, set(service_user.GRANTS[r.parent]))
 
 	def test_applying_twice_changes_nothing(self):

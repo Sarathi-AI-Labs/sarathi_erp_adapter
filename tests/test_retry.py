@@ -7,14 +7,18 @@ from pathlib import Path
 
 import pytest
 
-spec = importlib.util.spec_from_file_location("retry", Path(__file__).resolve().parents[1] / "sarathi_erp_adapter" / "retry.py")
+spec = importlib.util.spec_from_file_location(
+	"retry", Path(__file__).resolve().parents[1] / "sarathi_erp_adapter" / "retry.py"
+)
 rt = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(rt)
 NOW = datetime(2026, 12, 19, 12, 0, 0)
 
 
 def test_retry_schedule_is_1_5_15_60_minutes_then_every_6_hours():
-	assert [rt.delay_after(n) for n in range(1, 10)] == [timedelta(minutes=m) for m in (1, 5, 15, 60)] + [timedelta(hours=6)] * 5
+	assert [rt.delay_after(n) for n in range(1, 10)] == [timedelta(minutes=m) for m in (1, 5, 15, 60)] + [
+		timedelta(hours=6)
+	] * 5
 
 
 def test_the_tenth_failure_makes_the_row_dead_and_the_ninth_does_not():
