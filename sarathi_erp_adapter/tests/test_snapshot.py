@@ -79,7 +79,7 @@ class TestSnapshotAndReconcile(IntegrationTestCase):
 		erp = reconcile.erp_totals()
 		with mock.patch.object(reconcile, "core_totals", return_value=erp):
 			self.assertEqual(reconcile.run(), "Clean")
-		short = {"invoice": {"count": erp["invoice"]["count"] - 1, "total": str(float(erp["invoice"]["total"]) - 100)}}
+		short = {"invoice": {"count": erp["invoice"]["count"] - 1, "total": str(Decimal(erp["invoice"]["total"]) - 100)}}
 		with mock.patch.object(reconcile, "core_totals", return_value=short):
 			self.assertEqual(reconcile.run(), "Differs")
 		last = frappe.get_last_doc("Sarathi Reconciliation Report")
