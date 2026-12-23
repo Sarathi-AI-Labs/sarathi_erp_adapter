@@ -94,7 +94,7 @@ class TestSnapshotAndReconcile(IntegrationTestCase):
 		short = {
 			"invoice": {
 				"count": erp["invoice"]["count"] - 1,
-				"total": str(float(erp["invoice"]["total"]) - 100),
+				"total": str(Decimal(erp["invoice"]["total"]) - 100),
 			}
 		}
 		with mock.patch.object(reconcile, "core_totals", return_value=short):
