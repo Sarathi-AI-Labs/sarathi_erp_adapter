@@ -20,11 +20,11 @@ APPROVER_ROLE = "Manufacturing Manager"
 PURCHASE_APPROVER_ROLE = "Purchase Manager"
 
 
-
 def site_setting(key, default=None):
 	"""A site setting read from the files NOW. `frappe.conf` is cached per process for 60 seconds, so a removed allowlist entry or a changed
 	approver would keep working for up to a minute; these two are security controls and must apply on the next command."""
 	return frappe.get_site_config().get(key, default)
+
 
 def service_user() -> str:
 	return command_policy.service_user(frappe.local.site)
@@ -45,7 +45,9 @@ def run_as(raw: dict, claims: dict):
 		if not command_policy.autonomous_allowed(raw["command_type"], allowlist):
 			raise command_rules.Rejected("not_allowed", "this command type is not on the tenant's allowlist")
 		if claims["user"] != service_user():
-			raise command_rules.Rejected("bad_actor", "autonomous commands are for the Core service user only")
+			raise command_rules.Rejected(
+				"bad_actor", "autonomous commands are for the Core service user only"
+			)
 		user = service_user()
 		if not frappe.db.exists("User", {"name": user, "enabled": 1}):
 			raise command_rules.Rejected("bad_actor", "the Core service user does not exist on this site")
@@ -53,10 +55,14 @@ def run_as(raw: dict, claims: dict):
 		try:
 			ref = core_tokens.verify_own(raw["user_request_ref"], _own_private_key(), frappe.local.site)
 		except core_tokens.TokenError as exc:
-			raise command_rules.Rejected("bad_user_reference", f"the user's request reference was refused ({exc.code})") from None
+			raise command_rules.Rejected(
+				"bad_user_reference", f"the user's request reference was refused ({exc.code})"
+			) from None
 		user = ref["user"]  # from the adapter's own signature, not from Core's say-so
 		if user != claims["user"]:
-			raise command_rules.Rejected("bad_user_reference", "the reference names another user than the token")
+			raise command_rules.Rejected(
+				"bad_user_reference", "the reference names another user than the token"
+			)
 		if not frappe.db.exists("User", {"name": user, "enabled": 1}):
 			raise command_rules.Rejected("bad_user_reference", "unknown or disabled user")
 	frappe.set_user(user)
@@ -67,11 +73,15 @@ def approver(role: str = APPROVER_ROLE) -> str:
 	named = site_setting("sarathi_approver")
 	if named and frappe.db.exists("User", {"name": named, "enabled": 1}):
 		return named
-	rows = frappe.db.sql("""SELECT u.name FROM `tabUser` u JOIN `tabHas Role` r ON r.parent = u.name AND r.role = %s
+	rows = frappe.db.sql(
+		"""SELECT u.name FROM `tabUser` u JOIN `tabHas Role` r ON r.parent = u.name AND r.role = %s
 		WHERE u.enabled = 1 AND u.name NOT IN ('Administrator', 'Guest') AND u.name NOT LIKE 'sarathi-core@%%' ORDER BY u.creation LIMIT 1""",
-		(role,))
+		(role,),
+	)
 	if not rows:
-		raise command_rules.Rejected("no_approver", f"no approver is set for this site (sarathi_approver) and none has the {role} role")
+		raise command_rules.Rejected(
+			"no_approver", f"no approver is set for this site (sarathi_approver) and none has the {role} role"
+		)
 	return rows[0][0]
 
 
@@ -81,15 +91,25 @@ def finish_draft(doc, assignee: str) -> dict:
 		raise command_rules.Rejected("not_a_draft", "a command may only leave covered documents as drafts")
 	from frappe.desk.form.assign_to import add as assign
 
-	assign({"assign_to": [assignee], "doctype": doc.doctype, "name": doc.name, "description": _("Proposed by Sarathi Core: please review and approve"),
-	        "notify": 0})
+	assign(
+		{
+			"assign_to": [assignee],
+			"doctype": doc.doctype,
+			"name": doc.name,
+			"description": _("Proposed by Sarathi Core: please review and approve"),
+			"notify": 0,
+		}
+	)
 	return {"document_type": doc.doctype, "document_name": doc.name}
 
 
 def block_command_submit(doc, method=None):
 	"""before_submit on every DocType: a command never submits a money, stock or tax document."""
 	if frappe.flags.in_sarathi_command and command_policy.must_stay_draft(doc.doctype):
-		frappe.throw(_("{0} created by Sarathi Core stays a draft until a person approves it.").format(doc.doctype), frappe.ValidationError)
+		frappe.throw(
+			_("{0} created by Sarathi Core stays a draft until a person approves it.").format(doc.doctype),
+			frappe.ValidationError,
+		)
 
 
 def propose_work_order(raw: dict, claims: dict) -> dict:
@@ -100,35 +120,58 @@ def propose_work_order(raw: dict, claims: dict) -> dict:
 		if quantity <= 0:
 			raise ValueError("quantity")
 	except (KeyError, ValueError, TypeError):
-		raise command_rules.Rejected("bad_payload", "the proposal needs an item_code and a positive quantity") from None
+		raise command_rules.Rejected(
+			"bad_payload", "the proposal needs an item_code and a positive quantity"
+		) from None
 	frappe.flags.in_sarathi_command = True
 	try:
 		user = run_as(raw, claims)
-		bom = p.get("bom") or frappe.db.get_value("BOM", {"item": item_code, "is_default": 1, "is_active": 1, "docstatus": 1})
+		bom = p.get("bom") or frappe.db.get_value(
+			"BOM", {"item": item_code, "is_default": 1, "is_active": 1, "docstatus": 1}
+		)
 		if not bom:
 			raise command_rules.Rejected("no_bom", "the item has no default BOM and the proposal named none")
-		wo = frappe.get_doc({"doctype": "Work Order", "production_item": item_code, "qty": quantity,
-		                     "bom_no": bom, "fg_warehouse": p.get("warehouse"),
-		                     "planned_start_date": p.get("planned_start"), "expected_delivery_date": p.get("planned_end"),
-		                     "company": frappe.defaults.get_defaults().get("company") or frappe.db.get_single_value("Global Defaults", "default_company")})
+		wo = frappe.get_doc(
+			{
+				"doctype": "Work Order",
+				"production_item": item_code,
+				"qty": quantity,
+				"bom_no": bom,
+				"fg_warehouse": p.get("warehouse"),
+				"planned_start_date": p.get("planned_start"),
+				"expected_delivery_date": p.get("planned_end"),
+				"company": frappe.defaults.get_defaults().get("company")
+				or frappe.db.get_single_value("Global Defaults", "default_company"),
+			}
+		)
 		wo.flags.sarathi_actor = user
 		wo.sarathi_created_by_core, wo.sarathi_command_id = 1, command_rules.command_id(raw)
 		wo.insert()  # permissions of the running user apply: a user who may not create Work Orders is refused here
 		return finish_draft(wo, approver())
 	finally:
 		frappe.flags.in_sarathi_command = False
-		frappe.set_user("Administrator")  # the endpoint is allow_guest: put the session back before the log is written
+		frappe.set_user(
+			"Administrator"
+		)  # the endpoint is allow_guest: put the session back before the log is written
 
 
 def _supplier_for(item_code: str, named: str | None) -> str:
 	if named:
 		if not frappe.db.exists("Supplier", {"name": named, "disabled": 0}):
-			raise command_rules.Rejected("no_supplier", "the proposal names a supplier this site does not have, or one that is disabled")
+			raise command_rules.Rejected(
+				"no_supplier",
+				"the proposal names a supplier this site does not have, or one that is disabled",
+			)
 		return named
-	row = frappe.db.sql("""SELECT default_supplier FROM `tabItem Default` WHERE parent = %s AND parenttype = 'Item'
-		AND IFNULL(default_supplier, '') != '' ORDER BY idx LIMIT 1""", (item_code,))
+	row = frappe.db.sql(
+		"""SELECT default_supplier FROM `tabItem Default` WHERE parent = %s AND parenttype = 'Item'
+		AND IFNULL(default_supplier, '') != '' ORDER BY idx LIMIT 1""",
+		(item_code,),
+	)
 	if not row:
-		raise command_rules.Rejected("no_supplier", "the proposal names no supplier and the item has no default supplier")
+		raise command_rules.Rejected(
+			"no_supplier", "the proposal names no supplier and the item has no default supplier"
+		)
 	return row[0][0]
 
 
@@ -141,27 +184,43 @@ def propose_purchase_order(raw: dict, claims: dict) -> dict:
 		if not item_code or quantity <= 0 or quantity != quantity or quantity == float("inf"):
 			raise ValueError("proposal")
 	except (KeyError, ValueError, TypeError, frappe.ValidationError):
-		raise command_rules.Rejected("bad_payload", "the proposal needs an item_code, a positive quantity and a required_by date") from None
+		raise command_rules.Rejected(
+			"bad_payload", "the proposal needs an item_code, a positive quantity and a required_by date"
+		) from None
 	frappe.flags.in_sarathi_command = True
 	try:
 		user = run_as(raw, claims)
 		if not frappe.db.exists("Item", {"name": item_code, "disabled": 0}):
 			raise command_rules.Rejected("no_item", "the item does not exist or is disabled")
 		supplier = _supplier_for(item_code, p.get("supplier"))
-		warehouse = p.get("warehouse") if p.get("warehouse") and frappe.db.exists("Warehouse", p.get("warehouse")) else None
+		warehouse = (
+			p.get("warehouse")
+			if p.get("warehouse") and frappe.db.exists("Warehouse", p.get("warehouse"))
+			else None
+		)
 		line = {"item_code": item_code, "qty": quantity, "schedule_date": required_by}
 		if warehouse:
 			line["warehouse"] = warehouse
-		po = frappe.get_doc({"doctype": "Purchase Order", "supplier": supplier, "schedule_date": required_by, "transaction_date": frappe.utils.nowdate(),
-		                     "company": frappe.defaults.get_defaults().get("company") or frappe.db.get_single_value("Global Defaults", "default_company"),
-		                     "items": [line]})
+		po = frappe.get_doc(
+			{
+				"doctype": "Purchase Order",
+				"supplier": supplier,
+				"schedule_date": required_by,
+				"transaction_date": frappe.utils.nowdate(),
+				"company": frappe.defaults.get_defaults().get("company")
+				or frappe.db.get_single_value("Global Defaults", "default_company"),
+				"items": [line],
+			}
+		)
 		po.flags.sarathi_actor = user
 		po.sarathi_created_by_core, po.sarathi_command_id = 1, command_rules.command_id(raw)
 		po.insert()  # permissions of the running user apply: the automation role may create, never submit
 		return finish_draft(po, approver(PURCHASE_APPROVER_ROLE))
 	finally:
 		frappe.flags.in_sarathi_command = False
-		frappe.set_user("Administrator")  # the endpoint is allow_guest: put the session back before the log is written
+		frappe.set_user(
+			"Administrator"
+		)  # the endpoint is allow_guest: put the session back before the log is written
 
 
 def install() -> None:

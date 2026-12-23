@@ -29,9 +29,18 @@ def apply() -> None:
 def _user() -> None:
 	name = command_policy.service_user(frappe.local.site)
 	if not frappe.db.exists("User", name):
-		frappe.get_doc({"doctype": "User", "email": name, "first_name": "Sarathi Core", "user_type": "System User",
-		                "send_welcome_email": 0, "new_password": frappe.generate_hash(length=40), "enabled": 1,
-		                "roles": [{"role": ROLE}]}).insert(ignore_permissions=True)
+		frappe.get_doc(
+			{
+				"doctype": "User",
+				"email": name,
+				"first_name": "Sarathi Core",
+				"user_type": "System User",
+				"send_welcome_email": 0,
+				"new_password": frappe.generate_hash(length=40),
+				"enabled": 1,
+				"roles": [{"role": ROLE}],
+			}
+		).insert(ignore_permissions=True)
 		return
 	user = frappe.get_doc("User", name)
 	roles = {r.role for r in user.roles}

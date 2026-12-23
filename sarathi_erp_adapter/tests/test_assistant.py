@@ -15,7 +15,12 @@ from sarathi_erp_adapter.tests.test_core_auth import make_user, pair, purge_fixt
 
 class Reply:
 	def __init__(self, status=200, body=None):
-		self.status_code, self._body = status, body if body is not None else {"answer": "You can see no Item records.", "count": 0, "records": [], "doctype": "Item"}
+		self.status_code, self._body = (
+			status,
+			body
+			if body is not None
+			else {"answer": "You can see no Item records.", "count": 0, "records": [], "doctype": "Item"},
+		)
 
 	def json(self):
 		return self._body
@@ -42,7 +47,9 @@ class TestAssistant(IntegrationTestCase):
 
 	def test_every_desk_user_may_ask_and_nobody_else_gets_the_capability_by_that_route(self):
 		self.assertIn("agents:read", capabilities.derive(["Desk User"], restricted=False))
-		self.assertIn("agents:read", capabilities.derive(["Desk User"], restricted=True))  # restriction removes only the tenant-wide capability
+		self.assertIn(
+			"agents:read", capabilities.derive(["Desk User"], restricted=True)
+		)  # restriction removes only the tenant-wide capability
 		self.assertNotIn("agents:read", capabilities.derive(["Guest"], restricted=False))
 		self.assertNotIn(capabilities.TENANT_WIDE, capabilities.derive(["Desk User"], restricted=False))
 
@@ -53,24 +60,43 @@ class TestAssistant(IntegrationTestCase):
 		self.assertEqual(out["count"], 0)
 		(url,), kw = post.call_args
 		self.assertEqual(url, "http://core.invalid:8080/agents/assistant/ask")
-		self.assertEqual(kw["json"], {"question": "How many items can I see?"})  # no user, no tenant, nothing else in the body
+		self.assertEqual(
+			kw["json"], {"question": "How many items can I see?"}
+		)  # no user, no tenant, nothing else in the body
 		claims = claims_of(kw["headers"]["Authorization"].removeprefix("Bearer "))
-		self.assertEqual((claims["user"], claims["tenant"], claims["aud"]), (self.asha, frappe.local.site, "sarathi-core"))
+		self.assertEqual(
+			(claims["user"], claims["tenant"], claims["aud"]), (self.asha, frappe.local.site, "sarathi-core")
+		)
 		self.assertIn("agents:read", claims["capabilities"])
 		self.assertNotIn(capabilities.TENANT_WIDE, claims["capabilities"])
 
 	def test_a_user_with_company_permissions_asks_with_a_restricted_token(self):
 		other = "P508 Co"
 		if not frappe.db.exists("Company", other):
-			frappe.get_doc({"doctype": "Company", "company_name": other, "abbr": "P508", "default_currency": "INR", "country": "India"}).insert(ignore_permissions=True)
+			frappe.get_doc(
+				{
+					"doctype": "Company",
+					"company_name": other,
+					"abbr": "P508",
+					"default_currency": "INR",
+					"country": "India",
+				}
+			).insert(ignore_permissions=True)
 		mgr = make_user("p508.mgr@example.com", ["Stock Manager"])
 		frappe.db.delete("User Permission", {"user": mgr})
-		frappe.get_doc({"doctype": "User Permission", "user": mgr, "allow": "Company", "for_value": other}).insert(ignore_permissions=True)
+		frappe.get_doc(
+			{"doctype": "User Permission", "user": mgr, "allow": "Company", "for_value": other}
+		).insert(ignore_permissions=True)
 		self.addCleanup(frappe.db.delete, "User Permission", {"user": mgr})
 		frappe.set_user(mgr)
 		with mock.patch.object(assistant.requests, "post", return_value=Reply()) as post:
 			assistant.ask("list items")
-		self.assertNotIn(capabilities.TENANT_WIDE, claims_of(post.call_args.kwargs["headers"]["Authorization"].removeprefix("Bearer "))["capabilities"])
+		self.assertNotIn(
+			capabilities.TENANT_WIDE,
+			claims_of(post.call_args.kwargs["headers"]["Authorization"].removeprefix("Bearer "))[
+				"capabilities"
+			],
+		)
 
 	def test_a_guest_cannot_ask_and_nothing_is_sent(self):
 		frappe.set_user("Guest")
@@ -95,18 +121,34 @@ class TestAssistant(IntegrationTestCase):
 
 	def test_core_failures_are_plain_messages_that_leak_nothing(self):
 		frappe.set_user(self.asha)
-		for effect in (requests.ConnectionError("http://core.invalid secret-host"), requests.Timeout("slow"), Reply(502, {"detail": "the ERP could not be asked"}),
-		               Reply(503, {"detail": "x"}), Reply(403, {"detail": "forbidden"}), Reply(200, ["not", "an", "object"])):
+		for effect in (
+			requests.ConnectionError("http://core.invalid secret-host"),
+			requests.Timeout("slow"),
+			Reply(502, {"detail": "the ERP could not be asked"}),
+			Reply(503, {"detail": "x"}),
+			Reply(403, {"detail": "forbidden"}),
+			Reply(200, ["not", "an", "object"]),
+		):
 			kw = {"side_effect": effect} if isinstance(effect, Exception) else {"return_value": effect}
-			with mock.patch.object(assistant.requests, "post", **kw), self.assertRaises(frappe.ValidationError) as e:
+			with (
+				mock.patch.object(assistant.requests, "post", **kw),
+				self.assertRaises(frappe.ValidationError) as e,
+			):
 				assistant.ask("list items")
 			self.assertNotIn("secret-host", str(e.exception))
 			self.assertNotIn("core.invalid", str(e.exception))
 
 	def test_only_the_expected_fields_of_the_answer_reach_the_browser(self):
 		frappe.set_user(self.asha)
-		body = {"answer": "You can see 1 Item record: I-1.", "count": 1, "truncated": False, "doctype": "Item", "records": [{"name": "I-1"}],
-		        "internal": "never", "token": "never"}
+		body = {
+			"answer": "You can see 1 Item record: I-1.",
+			"count": 1,
+			"truncated": False,
+			"doctype": "Item",
+			"records": [{"name": "I-1"}],
+			"internal": "never",
+			"token": "never",
+		}
 		with mock.patch.object(assistant.requests, "post", return_value=Reply(200, body)):
 			out = assistant.ask("list items")
 		self.assertEqual(set(out), {"answer", "count", "truncated", "doctype", "records"})

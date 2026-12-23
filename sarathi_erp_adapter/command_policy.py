@@ -8,12 +8,32 @@
   one must be reviewed against this list (the test below fails when a handler's output type is missing from both lists).
 """
 
-MUST_STAY_DRAFT = frozenset({
-	"Sales Invoice", "Purchase Invoice", "Payment Entry", "Journal Entry", "Stock Entry", "Stock Reconciliation",
-	"Delivery Note", "Purchase Receipt", "Credit Note", "Debit Note", "Expense Claim", "Payroll Entry", "Salary Slip",
-	"Asset", "Asset Movement", "Landed Cost Voucher", "Period Closing Voucher", "Bank Transaction",
-	"e-Invoice Log", "GST Return Log", "Purchase Order", "Sales Order",
-})
+MUST_STAY_DRAFT = frozenset(
+	{
+		"Sales Invoice",
+		"Purchase Invoice",
+		"Payment Entry",
+		"Journal Entry",
+		"Stock Entry",
+		"Stock Reconciliation",
+		"Delivery Note",
+		"Purchase Receipt",
+		"Credit Note",
+		"Debit Note",
+		"Expense Claim",
+		"Payroll Entry",
+		"Salary Slip",
+		"Asset",
+		"Asset Movement",
+		"Landed Cost Voucher",
+		"Period Closing Voucher",
+		"Bank Transaction",
+		"e-Invoice Log",
+		"GST Return Log",
+		"Purchase Order",
+		"Sales Order",
+	}
+)
 # documents a command may create that carry no money, stock or tax movement by themselves: still drafts, still assigned
 DRAFT_ONLY_OK = frozenset({"Work Order", "Material Request"})
 

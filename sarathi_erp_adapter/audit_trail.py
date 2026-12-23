@@ -51,7 +51,13 @@ def apply() -> None:
 			continue
 		if not frappe.get_meta(doctype).track_changes:
 			frappe.make_property_setter(
-				{"doctype": doctype, "doctype_or_field": "DocType", "property": PROPERTY, "value": "1", "property_type": "Check"},
+				{
+					"doctype": doctype,
+					"doctype_or_field": "DocType",
+					"property": PROPERTY,
+					"value": "1",
+					"property_type": "Check",
+				},
 				validate_fields_for_doctype=False,
 			)
 			changed = True
@@ -60,7 +66,12 @@ def apply() -> None:
 
 
 def _turns_it_off(doc) -> bool:
-	return doc.property == PROPERTY and doc.doctype_or_field == "DocType" and _protected(doc.doc_type) and str(doc.value) not in ("1", "True", "true")
+	return (
+		doc.property == PROPERTY
+		and doc.doctype_or_field == "DocType"
+		and _protected(doc.doc_type)
+		and str(doc.value) not in ("1", "True", "true")
+	)
 
 
 def refuse_property_change(doc, method=None) -> None:
@@ -72,9 +83,15 @@ def refuse_property_change(doc, method=None) -> None:
 
 
 def refuse_property_delete(doc, method=None) -> None:
-	if doc.property == PROPERTY and doc.doctype_or_field == "DocType" and _protected(doc.doc_type) and not frappe.flags.allow_audit_trail_cleanup:
+	if (
+		doc.property == PROPERTY
+		and doc.doctype_or_field == "DocType"
+		and _protected(doc.doc_type)
+		and not frappe.flags.allow_audit_trail_cleanup
+	):
 		frappe.throw(
-			f"The setting that keeps the audit trail of {doc.doc_type} on cannot be removed.", title="Audit trail is mandatory"
+			f"The setting that keeps the audit trail of {doc.doc_type} on cannot be removed.",
+			title="Audit trail is mandatory",
 		)
 
 

@@ -18,10 +18,34 @@ MINIMUM_AGE = 14
 
 FIELDS = {
 	"Employee": [
-		{"fieldname": "sarathi_guardian_section", "fieldtype": "Section Break", "label": "Guardian consent (Sarathi, DPDP s.9)", "collapsible": 1, "insert_after": "date_of_birth"},
-		{"fieldname": "sarathi_guardian_consent", "fieldtype": "Check", "label": "Guardian consent recorded (needed under 18)", "no_copy": 1, "insert_after": "sarathi_guardian_section"},
-		{"fieldname": "sarathi_guardian_consent_date", "fieldtype": "Date", "label": "Date of consent", "no_copy": 1, "insert_after": "sarathi_guardian_consent"},
-		{"fieldname": "sarathi_guardian_consent_ref", "fieldtype": "Data", "label": "Consent reference (letter or document number)", "no_copy": 1, "insert_after": "sarathi_guardian_consent_date"},
+		{
+			"fieldname": "sarathi_guardian_section",
+			"fieldtype": "Section Break",
+			"label": "Guardian consent (Sarathi, DPDP s.9)",
+			"collapsible": 1,
+			"insert_after": "date_of_birth",
+		},
+		{
+			"fieldname": "sarathi_guardian_consent",
+			"fieldtype": "Check",
+			"label": "Guardian consent recorded (needed under 18)",
+			"no_copy": 1,
+			"insert_after": "sarathi_guardian_section",
+		},
+		{
+			"fieldname": "sarathi_guardian_consent_date",
+			"fieldtype": "Date",
+			"label": "Date of consent",
+			"no_copy": 1,
+			"insert_after": "sarathi_guardian_consent",
+		},
+		{
+			"fieldname": "sarathi_guardian_consent_ref",
+			"fieldtype": "Data",
+			"label": "Consent reference (letter or document number)",
+			"no_copy": 1,
+			"insert_after": "sarathi_guardian_consent_date",
+		},
 	]
 }
 
@@ -29,7 +53,10 @@ FIELDS = {
 def apply() -> None:
 	if not frappe.db.exists("DocType", "Employee"):
 		return
-	missing = {dt: [f for f in fields if not frappe.db.exists("Custom Field", f"{dt}-{f['fieldname']}")] for dt, fields in FIELDS.items()}
+	missing = {
+		dt: [f for f in fields if not frappe.db.exists("Custom Field", f"{dt}-{f['fieldname']}")]
+		for dt, fields in FIELDS.items()
+	}
 	missing = {dt: fields for dt, fields in missing.items() if fields}
 	if missing:
 		create_custom_fields(missing, update=True)
@@ -44,8 +71,15 @@ def validate(doc, method=None) -> None:
 	if dob <= add_years(today, -ADULT_AGE):
 		return
 	if dob > add_years(today, -MINIMUM_AGE):
-		frappe.throw(f"An employee must be at least {MINIMUM_AGE} years old (Child and Adolescent Labour Act).", title="Employee too young")
-	if not (doc.get("sarathi_guardian_consent") and doc.get("sarathi_guardian_consent_date") and doc.get("sarathi_guardian_consent_ref")):
+		frappe.throw(
+			f"An employee must be at least {MINIMUM_AGE} years old (Child and Adolescent Labour Act).",
+			title="Employee too young",
+		)
+	if not (
+		doc.get("sarathi_guardian_consent")
+		and doc.get("sarathi_guardian_consent_date")
+		and doc.get("sarathi_guardian_consent_ref")
+	):
 		frappe.throw(
 			"This employee is under 18. Record the parent or guardian's consent first: tick the box, and give its date and reference "
 			"(DPDP Act s.9). Do not switch on location or biometric attendance for them.",

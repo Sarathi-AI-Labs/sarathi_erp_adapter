@@ -22,8 +22,15 @@ class TestIndiaDefaults(IntegrationTestCase):
 		doc.save(ignore_permissions=True)
 
 	def test_the_wanted_values_are_the_indian_ones(self):
-		self.assertEqual(india_defaults.WANTED["System Settings"], {
-			"country": "India", "time_zone": "Asia/Kolkata", "number_format": "#,##,###.##", "date_format": "dd-mm-yyyy"})
+		self.assertEqual(
+			india_defaults.WANTED["System Settings"],
+			{
+				"country": "India",
+				"time_zone": "Asia/Kolkata",
+				"number_format": "#,##,###.##",
+				"date_format": "dd-mm-yyyy",
+			},
+		)
 		self.assertEqual(india_defaults.CURRENCY, "INR")
 		self.assertEqual(india_defaults.FISCAL_YEAR_START, (4, 1))
 
@@ -48,7 +55,14 @@ class TestIndiaDefaults(IntegrationTestCase):
 
 	def test_a_fiscal_year_that_does_not_start_on_1_april_is_reported(self):
 		self.assertEqual([p for p in india_defaults.check() if "Fiscal Year" in p], [])
-		fy = frappe.get_doc({"doctype": "Fiscal Year", "year": "ZZ-TEST-CY", "year_start_date": "2031-01-01", "year_end_date": "2031-12-31"}).insert(ignore_permissions=True)
+		fy = frappe.get_doc(
+			{
+				"doctype": "Fiscal Year",
+				"year": "ZZ-TEST-CY",
+				"year_start_date": "2031-01-01",
+				"year_end_date": "2031-12-31",
+			}
+		).insert(ignore_permissions=True)
 		self.addCleanup(frappe.delete_doc, "Fiscal Year", fy.name, force=True, ignore_permissions=True)
 		self.assertTrue(any("Fiscal Year" in p and "ZZ-TEST-CY" in p for p in india_defaults.check()))
 
@@ -62,4 +76,3 @@ class TestIndiaDefaults(IntegrationTestCase):
 		with self.assertRaises(frappe.ValidationError) as caught:
 			india_defaults.verify()
 		self.assertIn("time_zone", str(caught.exception))
-

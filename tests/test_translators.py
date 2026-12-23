@@ -28,15 +28,40 @@ def validate(schema_name: str, instance: dict):
 	for f in SCHEMAS.glob("*.json"):
 		reg = reg.with_resource(f.name, Resource.from_contents(json.loads(f.read_text())))
 	schema = json.loads((SCHEMAS / f"{schema_name}.json").read_text())
-	jsonschema.Draft202012Validator(schema, registry=reg, format_checker=jsonschema.FormatChecker()).validate(instance)
+	jsonschema.Draft202012Validator(schema, registry=reg, format_checker=jsonschema.FormatChecker()).validate(
+		instance
+	)
 
 
 def sinv(**kw):
-	d = {"doctype": "Sales Invoice", "name": "SINV-2026-00042", "customer": "CUST-0007", "customer_name": "Acme Traders",
-	     "posting_date": "2026-12-18", "due_date": "2027-01-17", "currency": "INR", "net_total": 10000.0,
-	     "total_taxes_and_charges": 1800.0, "grand_total": 11800.0, "outstanding_amount": 11800.0, "status": "Unpaid",
-	     "is_return": 0, "place_of_supply": "27-Maharashtra", "gstin": "27ABCPE1234F1Z5", "customer_gstin": "29AAAAA0000A1Z5",
-	     "items": [{"item_code": "ITM-100", "item_name": "Steel bracket", "qty": 100.0, "uom": "Nos", "rate": 100.0, "amount": 10000.0}]}
+	d = {
+		"doctype": "Sales Invoice",
+		"name": "SINV-2026-00042",
+		"customer": "CUST-0007",
+		"customer_name": "Acme Traders",
+		"posting_date": "2026-12-18",
+		"due_date": "2027-01-17",
+		"currency": "INR",
+		"net_total": 10000.0,
+		"total_taxes_and_charges": 1800.0,
+		"grand_total": 11800.0,
+		"outstanding_amount": 11800.0,
+		"status": "Unpaid",
+		"is_return": 0,
+		"place_of_supply": "27-Maharashtra",
+		"gstin": "27ABCPE1234F1Z5",
+		"customer_gstin": "29AAAAA0000A1Z5",
+		"items": [
+			{
+				"item_code": "ITM-100",
+				"item_name": "Steel bracket",
+				"qty": 100.0,
+				"uom": "Nos",
+				"rate": 100.0,
+				"amount": 10000.0,
+			}
+		],
+	}
 	d.update(kw)
 	return d
 
@@ -61,8 +86,17 @@ def test_a_cancelled_event_says_cancelled_and_a_return_is_marked():
 	assert out["status"] == "cancelled" and out["is_return"] is True
 
 
-@pytest.mark.parametrize("erp,contract", [("Paid", "paid"), ("Partly Paid", "partly_paid"), ("Overdue", "overdue"),
-                                          ("Unpaid", "submitted"), ("Return", "submitted"), ("Credit Note Issued", "submitted")])
+@pytest.mark.parametrize(
+	"erp,contract",
+	[
+		("Paid", "paid"),
+		("Partly Paid", "partly_paid"),
+		("Overdue", "overdue"),
+		("Unpaid", "submitted"),
+		("Return", "submitted"),
+		("Credit Note Issued", "submitted"),
+	],
+)
 def test_status_mapping(erp, contract):
 	assert tr.translate("invoice.submitted", sinv(status=erp))["status"] == contract
 
@@ -73,14 +107,25 @@ def test_no_tax_or_identity_numbers_and_no_doctype_vocabulary_leave_the_erp():
 	assert "doctype" not in text and "docstatus" not in text
 
 
-@pytest.mark.parametrize("value,expected", [(100, "100"), (10000.0, "10000"), ("1250.50", "1250.5"), (0.1 + 0.2, "0.3"),
-                                            (-0.0, "0"), (None, "0"), ("1234.5678915", "1234.567892"), (-5.25, "-5.25")])
+@pytest.mark.parametrize(
+	"value,expected",
+	[
+		(100, "100"),
+		(10000.0, "10000"),
+		("1250.50", "1250.5"),
+		(0.1 + 0.2, "0.3"),
+		(-0.0, "0"),
+		(None, "0"),
+		("1234.5678915", "1234.567892"),
+		(-5.25, "-5.25"),
+	],
+)
 def test_decimals_are_strings_without_float_noise_or_exponents(value, expected):
 	assert tr.decimal(value) == expected
 
 
 def test_a_huge_or_non_numeric_amount_is_refused_not_sent():
-	for bad in (10 ** 19, "abc"):
+	for bad in (10**19, "abc"):
 		with pytest.raises(tr.TranslationError):
 			tr.decimal(bad)
 
@@ -96,36 +141,86 @@ def test_missing_required_values_stop_the_event():
 
 
 def test_the_event_envelope_validates_with_a_translated_payload():
-	env = {"event_id": "00000003-1111-4111-8111-000000000003", "event_type": "invoice.submitted", "event_version": 1,
-	       "tenant": "clienta.erp.sarathiailabs.com", "aggregate_type": "invoice", "aggregate_name": "SINV-2026-00042",
-	       "aggregate_version": 1, "occurred_at": "2026-12-18T10:15:00Z", "payload": tr.translate("invoice.submitted", sinv())}
+	env = {
+		"event_id": "00000003-1111-4111-8111-000000000003",
+		"event_type": "invoice.submitted",
+		"event_version": 1,
+		"tenant": "clienta.erp.sarathiailabs.com",
+		"aggregate_type": "invoice",
+		"aggregate_name": "SINV-2026-00042",
+		"aggregate_version": 1,
+		"occurred_at": "2026-12-18T10:15:00Z",
+		"payload": tr.translate("invoice.submitted", sinv()),
+	}
 	validate("EventEnvelope", env)
 
 
 def _envelope(event_type, aggregate_type, name, payload):
-	return {"event_id": "00000004-1111-4111-8111-000000000004", "event_type": event_type, "event_version": 1,
-	        "tenant": "clienta.erp.sarathiailabs.com", "aggregate_type": aggregate_type, "aggregate_name": name, "aggregate_version": 1,
-	        "occurred_at": "2026-12-18T10:15:00Z", "payload": payload}
+	return {
+		"event_id": "00000004-1111-4111-8111-000000000004",
+		"event_type": event_type,
+		"event_version": 1,
+		"tenant": "clienta.erp.sarathiailabs.com",
+		"aggregate_type": aggregate_type,
+		"aggregate_name": name,
+		"aggregate_version": 1,
+		"occurred_at": "2026-12-18T10:15:00Z",
+		"payload": payload,
+	}
 
 
-STOCK_ENTRY = {"doctype": "Stock Entry", "name": "MAT-STE-1", "purpose": "Material Transfer", "posting_date": "2026-12-19", "work_order": "WO-1",
-               "items": [{"item_code": "ITM-1", "qty": 5, "uom": "Nos", "s_warehouse": "Stores - AC", "t_warehouse": "WIP - AC"}]}
-WORK_ORDER = {"doctype": "Work Order", "name": "WO-1", "production_item": "FG-1", "qty": 5, "produced_qty": 2, "status": "In Process",
-              "planned_start_date": "2026-12-20 08:00:00"}
+STOCK_ENTRY = {
+	"doctype": "Stock Entry",
+	"name": "MAT-STE-1",
+	"purpose": "Material Transfer",
+	"posting_date": "2026-12-19",
+	"work_order": "WO-1",
+	"items": [
+		{
+			"item_code": "ITM-1",
+			"qty": 5,
+			"uom": "Nos",
+			"s_warehouse": "Stores - AC",
+			"t_warehouse": "WIP - AC",
+		}
+	],
+}
+WORK_ORDER = {
+	"doctype": "Work Order",
+	"name": "WO-1",
+	"production_item": "FG-1",
+	"qty": 5,
+	"produced_qty": 2,
+	"status": "In Process",
+	"planned_start_date": "2026-12-20 08:00:00",
+}
 
 
 def test_a_stock_entry_validates_against_StockEntrySummary_and_its_envelope():
 	out = tr.translate("stock_entry.submitted", STOCK_ENTRY)
 	validate("StockEntrySummary", out)
 	validate("EventEnvelope", _envelope("stock_entry.submitted", "stock_entry", "MAT-STE-1", out))
-	assert out["lines"] == [{"item_code": "ITM-1", "quantity": "5", "unit": "Nos", "from_warehouse": "Stores - AC", "to_warehouse": "WIP - AC"}]
+	assert out["lines"] == [
+		{
+			"item_code": "ITM-1",
+			"quantity": "5",
+			"unit": "Nos",
+			"from_warehouse": "Stores - AC",
+			"to_warehouse": "WIP - AC",
+		}
+	]
 
 
 def test_a_work_order_validates_against_WorkOrderSummary_and_its_envelope():
 	out = tr.translate("work_order.updated", WORK_ORDER)
 	validate("WorkOrderSummary", out)
 	validate("EventEnvelope", _envelope("work_order.updated", "work_order", "WO-1", out))
-	assert (out["status"], out["quantity"], out["produced_quantity"], out["planned_start_date"]) == ("in_process", "5", "2", "2026-12-20")
+	assert (out["status"], out["quantity"], out["produced_quantity"], out["planned_start_date"]) == (
+		"in_process",
+		"5",
+		"2",
+		"2026-12-20",
+	)
 
 
 def test_a_stock_entry_without_lines_and_a_work_order_with_an_unknown_status_are_refused():

@@ -55,7 +55,15 @@ def _raw(key_b64: str, what: str) -> bytes:
 	return raw
 
 
-def sign(private_key_b64: str, kid: str, tenant: str, user: str, capabilities, ttl: int = MAX_TOKEN_SECONDS, now=None) -> str:
+def sign(
+	private_key_b64: str,
+	kid: str,
+	tenant: str,
+	user: str,
+	capabilities,
+	ttl: int = MAX_TOKEN_SECONDS,
+	now=None,
+) -> str:
 	"""An adapter-to-Core token. `ttl` is seconds (1 to 300)."""
 	if not _KID.match(kid or ""):
 		raise ValueError("bad kid")
@@ -70,10 +78,22 @@ def sign(private_key_b64: str, kid: str, tenant: str, user: str, capabilities, t
 		raise ValueError(f"ttl must be 1 to {MAX_TOKEN_SECONDS} seconds")
 	key = Ed25519PrivateKey.from_private_bytes(_raw(private_key_b64, "private"))
 	iat = int(time.time() if now is None else now)
-	claims = {"iss": ADAPTER, "aud": CORE, "iat": iat, "exp": iat + ttl, "jti": str(uuid.uuid4()), "kid": kid, "tenant": tenant,
-	          "user": user, "capabilities": caps}
-	signing_input = _b64(json.dumps({"alg": "EdDSA", "typ": "JWT", "kid": kid}, separators=(",", ":")).encode()) + "." + \
-		_b64(json.dumps(claims, separators=(",", ":")).encode())
+	claims = {
+		"iss": ADAPTER,
+		"aud": CORE,
+		"iat": iat,
+		"exp": iat + ttl,
+		"jti": str(uuid.uuid4()),
+		"kid": kid,
+		"tenant": tenant,
+		"user": user,
+		"capabilities": caps,
+	}
+	signing_input = (
+		_b64(json.dumps({"alg": "EdDSA", "typ": "JWT", "kid": kid}, separators=(",", ":")).encode())
+		+ "."
+		+ _b64(json.dumps(claims, separators=(",", ":")).encode())
+	)
 	return signing_input + "." + _b64(key.sign(signing_input.encode()))
 
 
@@ -98,7 +118,9 @@ def verify(token: str, public_keys: dict, seen, expected_tenant: str, now=None) 
 	if not isinstance(kid, str) or kid not in public_keys:
 		raise TokenError("unknown_key")
 	try:
-		Ed25519PublicKey.from_public_bytes(_raw(public_keys[kid], "public")).verify(signature, f"{parts[0]}.{parts[1]}".encode())
+		Ed25519PublicKey.from_public_bytes(_raw(public_keys[kid], "public")).verify(
+			signature, f"{parts[0]}.{parts[1]}".encode()
+		)
 	except (InvalidSignature, ValueError):
 		raise TokenError("signature") from None
 	_shape(claims, kid)
@@ -123,11 +145,19 @@ def _is_int(x) -> bool:
 
 
 def _shape(c: dict, header_kid: str) -> None:
-	ok = (all(isinstance(c.get(k), str) and c[k] for k in ("iss", "aud", "jti", "kid", "tenant", "user"))
-	      and _is_int(c.get("iat")) and _is_int(c.get("exp")) and c["iat"] >= 0
-	      and _UUID.match(c["jti"]) and c["kid"] == header_kid and _TENANT.match(c["tenant"]) and 1 <= len(c["user"]) <= 140
-	      and isinstance(c.get("capabilities"), list) and len(set(c["capabilities"])) == len(c["capabilities"])
-	      and all(isinstance(x, str) and _CAPABILITY.match(x) for x in c["capabilities"]))
+	ok = (
+		all(isinstance(c.get(k), str) and c[k] for k in ("iss", "aud", "jti", "kid", "tenant", "user"))
+		and _is_int(c.get("iat"))
+		and _is_int(c.get("exp"))
+		and c["iat"] >= 0
+		and _UUID.match(c["jti"])
+		and c["kid"] == header_kid
+		and _TENANT.match(c["tenant"])
+		and 1 <= len(c["user"]) <= 140
+		and isinstance(c.get("capabilities"), list)
+		and len(set(c["capabilities"])) == len(c["capabilities"])
+		and all(isinstance(x, str) and _CAPABILITY.match(x) for x in c["capabilities"])
+	)
 	if not ok:
 		raise TokenError("claims")
 

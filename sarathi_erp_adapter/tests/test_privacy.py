@@ -27,11 +27,19 @@ class TestPrivacyFields(IntegrationTestCase):
 		from sarathi_erp_adapter import privacy
 
 		privacy.apply()
-		before = frappe.db.get_all("Custom Field", filters={"dt": "Website Settings", "fieldname": ["like", "sarathi_%"]},
-			fields=["name", "modified"], order_by="name")
+		before = frappe.db.get_all(
+			"Custom Field",
+			filters={"dt": "Website Settings", "fieldname": ["like", "sarathi_%"]},
+			fields=["name", "modified"],
+			order_by="name",
+		)
 		privacy.apply()
-		after = frappe.db.get_all("Custom Field", filters={"dt": "Website Settings", "fieldname": ["like", "sarathi_%"]},
-			fields=["name", "modified"], order_by="name")
+		after = frappe.db.get_all(
+			"Custom Field",
+			filters={"dt": "Website Settings", "fieldname": ["like", "sarathi_%"]},
+			fields=["name", "modified"],
+			order_by="name",
+		)
 		self.assertEqual(before, after)
 		self.assertEqual(len(before), 3)
 
@@ -47,7 +55,9 @@ class TestPrivacyLinks(IntegrationTestCase):
 		from sarathi_erp_adapter import notices, privacy
 
 		set_settings()
-		self.assertEqual(privacy.get(), {"privacy_notice_url": "", "grievance_contact": "", "grievance_url": ""})
+		self.assertEqual(
+			privacy.get(), {"privacy_notice_url": "", "grievance_contact": "", "grievance_url": ""}
+		)
 		html = notices.footer_links_html()
 		self.assertNotIn("Privacy notice", html)
 		self.assertNotIn("Grievance", html)
@@ -91,7 +101,14 @@ class TestPrivacyLinks(IntegrationTestCase):
 	def test_an_unsafe_address_is_never_made_a_link(self):
 		from sarathi_erp_adapter import notices, privacy
 
-		for bad in ("javascript:alert(1)", "data:text/html,x", "//evil.test/x", "ftp://example.test/x", "not a url", " "):
+		for bad in (
+			"javascript:alert(1)",
+			"data:text/html,x",
+			"//evil.test/x",
+			"ftp://example.test/x",
+			"not a url",
+			" ",
+		):
 			set_settings(url=bad)
 			self.assertEqual(privacy.get()["privacy_notice_url"], "", bad)
 			self.assertNotIn("Privacy notice", notices.footer_links_html(), bad)

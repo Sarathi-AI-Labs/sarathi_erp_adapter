@@ -34,11 +34,18 @@ def next_version(aggregate_type: str, aggregate_name: str) -> int:
 		(name, creation, modified, modified_by, owner, docstatus, idx, aggregate_type, aggregate_name, version)
 		VALUES (%(name)s, %(now)s, %(now)s, %(user)s, %(user)s, 0, 0, %(type)s, %(agg)s, 1)
 		ON DUPLICATE KEY UPDATE version = version + 1, modified = %(now)s""",
-		{"name": _key(aggregate_type, aggregate_name), "now": now, "user": frappe.session.user,
-		 "type": aggregate_type, "agg": aggregate_name},
+		{
+			"name": _key(aggregate_type, aggregate_name),
+			"now": now,
+			"user": frappe.session.user,
+			"type": aggregate_type,
+			"agg": aggregate_name,
+		},
 	)
 	# the upsert holds the row lock until commit, so this read is the value this transaction just wrote
-	return int(frappe.db.get_value("Sarathi Aggregate Version", _key(aggregate_type, aggregate_name), "version"))
+	return int(
+		frappe.db.get_value("Sarathi Aggregate Version", _key(aggregate_type, aggregate_name), "version")
+	)
 
 
 def current_version(aggregate_type: str, aggregate_name: str) -> int:
@@ -50,22 +57,39 @@ def current_version(aggregate_type: str, aggregate_name: str) -> int:
 		(name, creation, modified, modified_by, owner, docstatus, idx, aggregate_type, aggregate_name, version)
 		VALUES (%(name)s, %(now)s, %(now)s, %(user)s, %(user)s, 0, 0, %(type)s, %(agg)s, 1)
 		ON DUPLICATE KEY UPDATE version = version""",
-		{"name": _key(aggregate_type, aggregate_name), "now": now, "user": frappe.session.user,
-		 "type": aggregate_type, "agg": aggregate_name},
+		{
+			"name": _key(aggregate_type, aggregate_name),
+			"now": now,
+			"user": frappe.session.user,
+			"type": aggregate_type,
+			"agg": aggregate_name,
+		},
 	)
-	return int(frappe.db.get_value("Sarathi Aggregate Version", _key(aggregate_type, aggregate_name), "version"))
+	return int(
+		frappe.db.get_value("Sarathi Aggregate Version", _key(aggregate_type, aggregate_name), "version")
+	)
 
 
 def record_event(event_type: str, aggregate_type: str, aggregate_name: str, payload: dict) -> str:
 	"""Write the aggregate version and the Pending outbox row; return the event id. Never commits."""
 	version = next_version(aggregate_type, aggregate_name)
 	event_id = str(uuid.uuid4())
-	frappe.get_doc({
-		"doctype": "Sarathi Outbox Event", "event_id": event_id, "event_type": event_type, "event_version": EVENT_VERSION,
-		"aggregate_type": aggregate_type, "aggregate_name": aggregate_name, "aggregate_version": version,
-		"payload": json.dumps(payload, default=str, sort_keys=True), "status": "Pending", "attempt_count": 0,
-		"next_attempt_at": now_datetime(), "created_at": now_datetime(),
-	}).insert(ignore_permissions=True)
+	frappe.get_doc(
+		{
+			"doctype": "Sarathi Outbox Event",
+			"event_id": event_id,
+			"event_type": event_type,
+			"event_version": EVENT_VERSION,
+			"aggregate_type": aggregate_type,
+			"aggregate_name": aggregate_name,
+			"aggregate_version": version,
+			"payload": json.dumps(payload, default=str, sort_keys=True),
+			"status": "Pending",
+			"attempt_count": 0,
+			"next_attempt_at": now_datetime(),
+			"created_at": now_datetime(),
+		}
+	).insert(ignore_permissions=True)
 	return event_id
 
 
@@ -77,10 +101,12 @@ def translate(event_type: str, doc) -> dict:
 
 # ---- doc_events hooks (hooks.py) ----------------------------------------------------------------------------------------
 
+
 def _emit(event_type: str, aggregate_type: str):
 	def hook(doc, method=None):
 		event_id = record_event(event_type, aggregate_type, doc.name, translate(event_type, doc))
 		delivery.enqueue_send(event_id)
+
 	hook.__name__ = f"emit_{event_type.replace('.', '_')}"
 	return hook
 
@@ -94,8 +120,11 @@ def invoice_submitted(doc, method=None):
 	Cancelling is never refused: an invoice that already shares a number must stay cancellable."""
 	other = {"Sales Invoice": "Purchase Invoice", "Purchase Invoice": "Sales Invoice"}.get(doc.doctype)
 	if other and frappe.db.exists(other, doc.name):
-		frappe.throw(f"{doc.doctype} {doc.name} has the same number as a {other}. Give the two kinds different naming series: "
-		             "Sarathi tracks invoices by number.", frappe.ValidationError)
+		frappe.throw(
+			f"{doc.doctype} {doc.name} has the same number as a {other}. Give the two kinds different naming series: "
+			"Sarathi tracks invoices by number.",
+			frappe.ValidationError,
+		)
 	_emit_invoice_submitted(doc, method)
 
 
@@ -106,7 +135,13 @@ work_order_updated = _emit("work_order.updated", "work_order")
 
 def last_sent_event():
 	"""The id of the most recently Sent outbox event, or None. The restore check compares it before and after (scripts/deploy.py)."""
-	rows = frappe.get_all("Sarathi Outbox Event", filters={"status": "Sent"}, fields=["event_id"], order_by="creation desc", limit_page_length=1)
+	rows = frappe.get_all(
+		"Sarathi Outbox Event",
+		filters={"status": "Sent"},
+		fields=["event_id"],
+		order_by="creation desc",
+		limit_page_length=1,
+	)
 	return rows[0].event_id if rows else None
 
 
