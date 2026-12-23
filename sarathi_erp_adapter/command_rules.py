@@ -9,7 +9,10 @@ import re
 import uuid
 from datetime import UTC, datetime
 
-SUPPORTED: dict[str, frozenset[int]] = {"workorder.propose": frozenset({1}), "purchase_order.propose": frozenset({1})}
+SUPPORTED: dict[str, frozenset[int]] = {
+	"workorder.propose": frozenset({1}),
+	"purchase_order.propose": frozenset({1}),
+}
 MODES = ("user_initiated", "autonomous")
 _TENANT = re.compile(r"^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$")
 
@@ -45,7 +48,9 @@ def check(raw, site: str) -> None:
 		raise Rejected("wrong_tenant", "the command is for another tenant")
 	if raw["mode"] not in MODES:
 		raise Rejected("bad_envelope", "mode must be user_initiated or autonomous")
-	if raw["mode"] == "user_initiated" and not (isinstance(raw.get("user_request_ref"), str) and 0 < len(raw["user_request_ref"]) <= 2000):
+	if raw["mode"] == "user_initiated" and not (
+		isinstance(raw.get("user_request_ref"), str) and 0 < len(raw["user_request_ref"]) <= 2000
+	):
 		raise Rejected("bad_envelope", "a user_initiated command needs user_request_ref")
 	if not isinstance(raw["payload"], dict):
 		raise Rejected("bad_envelope", "payload is not an object")
@@ -64,12 +69,29 @@ def now_iso() -> str:
 	return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def result(command_id_: str, status: str, actor: str, mode: str, document: dict | None = None, error: tuple[str, str] | None = None,
-           completed_at: str | None = None) -> dict:
+def result(
+	command_id_: str,
+	status: str,
+	actor: str,
+	mode: str,
+	document: dict | None = None,
+	error: tuple[str, str] | None = None,
+	completed_at: str | None = None,
+) -> dict:
 	"""A contract CommandResult. A created document is always a draft."""
-	out = {"command_id": command_id_, "status": status, "actor": actor[:140], "mode": mode, "completed_at": completed_at or now_iso()}
+	out = {
+		"command_id": command_id_,
+		"status": status,
+		"actor": actor[:140],
+		"mode": mode,
+		"completed_at": completed_at or now_iso(),
+	}
 	if document:
-		out["document"] = {"document_type": document["document_type"], "document_name": document["document_name"], "state": "draft"}
+		out["document"] = {
+			"document_type": document["document_type"],
+			"document_name": document["document_name"],
+			"state": "draft",
+		}
 	if error:
 		out["error"] = {"code": error[0], "message": error[1][:1000]}
 	if status == "created" and "document" not in out:

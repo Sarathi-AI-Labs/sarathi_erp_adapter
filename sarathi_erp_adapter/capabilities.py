@@ -11,7 +11,12 @@ TENANT_WIDE = "analytics:tenant"
 RESTRICTING_DOCTYPES = ("Company", "Territory")
 
 ROLE_CAPABILITIES: dict[str, tuple[str, ...]] = {
-	"System Manager": (*MODULE_READS, "settings:read", "jobs:support", TENANT_WIDE),  # jobs:support: the failed-jobs list for support (Core jobs/support.py)
+	"System Manager": (
+		*MODULE_READS,
+		"settings:read",
+		"jobs:support",
+		TENANT_WIDE,
+	),  # jobs:support: the failed-jobs list for support (Core jobs/support.py)
 	"Accounts Manager": ("analytics:read", TENANT_WIDE),
 	"Accounts User": ("analytics:read",),
 	"Stock Manager": ("forecasting:read", "planning:read", "analytics:read", TENANT_WIDE),
@@ -24,7 +29,11 @@ ROLE_CAPABILITIES: dict[str, tuple[str, ...]] = {
 }
 
 SYSTEM_USER = "sarathi-adapter"
-SYSTEM_CAPABILITIES = ("events:write", "reconcile:read", "ai:read")  # ai:read: the monitoring probe reads the AI budget (issue 212). Tokens for the adapter's own calls: server code only, never an endpoint
+SYSTEM_CAPABILITIES = (
+	"events:write",
+	"reconcile:read",
+	"ai:read",
+)  # ai:read: the monitoring probe reads the AI budget (issue 212). Tokens for the adapter's own calls: server code only, never an endpoint
 SERVICE_CAPABILITIES = ("snapshot:read",)  # what Core's service user presents to the adapter
 
 

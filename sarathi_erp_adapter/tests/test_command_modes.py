@@ -20,17 +20,25 @@ from sarathi_erp_adapter.tests.test_core_auth import make_user, pair, purge_fixt
 
 
 def cmd(mode, ref=None, ctype="workorder.propose", **payload):
-	c = {"command_id": str(uuid.uuid4()), "command_type": ctype, "command_version": 1, "tenant": frappe.local.site, "mode": mode,
-	     "issued_at": "2026-12-19T09:00:00Z", "payload": {"item_code": "P414-ITEM", "quantity": "5", **payload}}
+	c = {
+		"command_id": str(uuid.uuid4()),
+		"command_type": ctype,
+		"command_version": 1,
+		"tenant": frappe.local.site,
+		"mode": mode,
+		"issued_at": "2026-12-19T09:00:00Z",
+		"payload": {"item_code": "P414-ITEM", "quantity": "5", **payload},
+	}
 	if ref:
 		c["user_request_ref"] = ref
 	return c
 
 
-
 def settings(values):
 	"""Pretend the site files hold `values` (what `command_modes.site_setting` reads)."""
-	return mock.patch.object(command_modes, "site_setting", side_effect=lambda key, default=None: values.get(key, default))
+	return mock.patch.object(
+		command_modes, "site_setting", side_effect=lambda key, default=None: values.get(key, default)
+	)
 
 
 class TestCommandModes(IntegrationTestCase):
@@ -46,16 +54,33 @@ class TestCommandModes(IntegrationTestCase):
 		self.addCleanup(frappe.set_user, "Administrator")
 		for code in ("P414-ITEM", "P414-RAW"):
 			if not frappe.db.exists("Item", code):
-				frappe.get_doc({"doctype": "Item", "item_code": code, "item_group": "All Item Groups", "stock_uom": "Nos",
-				                "is_stock_item": 1, "gst_hsn_code": "85044090"}).insert(ignore_permissions=True)
+				frappe.get_doc(
+					{
+						"doctype": "Item",
+						"item_code": code,
+						"item_group": "All Item Groups",
+						"stock_uom": "Nos",
+						"is_stock_item": 1,
+						"gst_hsn_code": "85044090",
+					}
+				).insert(ignore_permissions=True)
 		self.make_bom()
 
 	def make_bom(self, item="P414-ITEM"):
 		if frappe.db.exists("BOM", {"item": item, "is_default": 1, "docstatus": 1}):
 			return
 		company = frappe.db.get_single_value("Global Defaults", "default_company")
-		bom = frappe.get_doc({"doctype": "BOM", "item": item, "quantity": 1, "company": company, "is_default": 1, "is_active": 1,
-		                      "items": [{"item_code": "P414-RAW", "qty": 1, "rate": 10, "uom": "Nos"}]})
+		bom = frappe.get_doc(
+			{
+				"doctype": "BOM",
+				"item": item,
+				"quantity": 1,
+				"company": company,
+				"is_default": 1,
+				"is_active": 1,
+				"items": [{"item_code": "P414-RAW", "qty": 1, "rate": 10, "uom": "Nos"}],
+			}
+		)
 		bom.insert(ignore_permissions=True)
 		bom.submit()
 
@@ -79,7 +104,9 @@ class TestCommandModes(IntegrationTestCase):
 		from frappe.installer import update_site_config
 
 		self.addCleanup(update_site_config, "sarathi_p601_probe", None)
-		frappe.local.conf["sarathi_p601_probe"] = "stale"  # what a long-lived web process holds after the file changed
+		frappe.local.conf["sarathi_p601_probe"] = (
+			"stale"  # what a long-lived web process holds after the file changed
+		)
 		update_site_config("sarathi_p601_probe", "fresh")
 		self.assertEqual(command_modes.site_setting("sarathi_p601_probe"), "fresh")
 		self.assertIsNone(command_modes.site_setting("sarathi_p601_nothing"))
@@ -92,20 +119,30 @@ class TestCommandModes(IntegrationTestCase):
 		self.assertEqual(e.exception.code, "not_allowed")
 
 	def test_an_autonomous_command_must_come_from_the_service_user_not_a_person(self):
-		with settings({"sarathi_autonomous_commands": ["workorder.propose"]}), self.assertRaises(command_rules.Rejected) as e:
-			command_modes.run_as(cmd("autonomous"), {"user": "Administrator", "capabilities": ["commands:run"]})
+		with (
+			settings({"sarathi_autonomous_commands": ["workorder.propose"]}),
+			self.assertRaises(command_rules.Rejected) as e,
+		):
+			command_modes.run_as(
+				cmd("autonomous"), {"user": "Administrator", "capabilities": ["commands:run"]}
+			)
 		self.assertEqual(e.exception.code, "bad_actor")
 
 	def test_an_allowlisted_autonomous_command_runs_as_the_service_user(self):
 		name = command_policy.service_user(frappe.local.site)
 		with settings({"sarathi_autonomous_commands": ["workorder.propose"]}):
-			self.assertEqual(command_modes.run_as(cmd("autonomous"), {"user": name, "capabilities": []}), name)
+			self.assertEqual(
+				command_modes.run_as(cmd("autonomous"), {"user": name, "capabilities": []}), name
+			)
 		self.assertEqual(frappe.session.user, name)
 
 	def test_a_user_command_runs_as_the_user_in_the_signed_reference_not_a_name_core_supplies(self):
 		asha = make_user("p411.asha@example.com", ["Manufacturing User"])
 		other = make_user("p411.other@example.com", ["Manufacturing User"])
-		self.assertEqual(command_modes.run_as(cmd("user_initiated", self.ref(asha)), {"user": asha, "capabilities": []}), asha)
+		self.assertEqual(
+			command_modes.run_as(cmd("user_initiated", self.ref(asha)), {"user": asha, "capabilities": []}),
+			asha,
+		)
 		frappe.set_user("Administrator")
 		# Core's token says `other`, the reference says asha: refused, and the session is untouched
 		with self.assertRaises(command_rules.Rejected) as e:
@@ -121,22 +158,38 @@ class TestCommandModes(IntegrationTestCase):
 
 	def test_a_user_without_permission_is_refused_even_with_a_valid_token_and_reference(self):
 		nobody = make_user("p411.nobody@example.com", ["Desk User"])
-		with mock.patch.object(command_modes, "approver", return_value="Administrator"), self.assertRaises(frappe.PermissionError):
-			command_modes.propose_work_order(cmd("user_initiated", self.ref(nobody)), {"user": nobody, "capabilities": ["commands:run"]})
+		with (
+			mock.patch.object(command_modes, "approver", return_value="Administrator"),
+			self.assertRaises(frappe.PermissionError),
+		):
+			command_modes.propose_work_order(
+				cmd("user_initiated", self.ref(nobody)), {"user": nobody, "capabilities": ["commands:run"]}
+			)
 
 	def test_a_user_limited_to_another_company_cannot_have_a_work_order_made_in_the_default_company(self):
 		"""Architecture 13.2, user permissions: a command from one user never touches the other company's documents."""
 		other = "P420 Co"
 		if not frappe.db.exists("Company", other):
-			frappe.get_doc({"doctype": "Company", "company_name": other, "abbr": "P420", "default_currency": "INR",
-			                "country": "India"}).insert(ignore_permissions=True)
+			frappe.get_doc(
+				{
+					"doctype": "Company",
+					"company_name": other,
+					"abbr": "P420",
+					"default_currency": "INR",
+					"country": "India",
+				}
+			).insert(ignore_permissions=True)
 		boss = make_user("p420.boss@example.com", ["Manufacturing Manager"])
 		maker = make_user("p420.maker@example.com", ["Manufacturing User"])
-		frappe.get_doc({"doctype": "User Permission", "user": maker, "allow": "Company", "for_value": other}).insert(ignore_permissions=True)
+		frappe.get_doc(
+			{"doctype": "User Permission", "user": maker, "allow": "Company", "for_value": other}
+		).insert(ignore_permissions=True)
 		frappe.clear_cache(user=maker)
 		before = frappe.db.count("Work Order")
 		with settings({"sarathi_approver": boss}), self.assertRaises(frappe.PermissionError):
-			command_modes.propose_work_order(cmd("user_initiated", self.ref(maker)), {"user": maker, "capabilities": ["commands:run"]})
+			command_modes.propose_work_order(
+				cmd("user_initiated", self.ref(maker)), {"user": maker, "capabilities": ["commands:run"]}
+			)
 		frappe.db.rollback()
 		self.assertEqual(frappe.db.count("Work Order"), before)
 
@@ -144,17 +197,34 @@ class TestCommandModes(IntegrationTestCase):
 		boss = make_user("p411.boss@example.com", ["Manufacturing Manager"])
 		maker = make_user("p411.maker@example.com", ["Manufacturing User"])
 		with settings({"sarathi_approver": boss}):
-			out = command_modes.propose_work_order(cmd("user_initiated", self.ref(maker)), {"user": maker, "capabilities": ["commands:run"]})
+			out = command_modes.propose_work_order(
+				cmd("user_initiated", self.ref(maker)), {"user": maker, "capabilities": ["commands:run"]}
+			)
 		self.assertEqual(out["document_type"], "Work Order")
 		self.assertEqual(frappe.db.get_value("Work Order", out["document_name"], "docstatus"), 0)
-		self.assertTrue(frappe.db.exists("ToDo", {"reference_type": "Work Order", "reference_name": out["document_name"], "allocated_to": boss}))
+		self.assertTrue(
+			frappe.db.exists(
+				"ToDo",
+				{
+					"reference_type": "Work Order",
+					"reference_name": out["document_name"],
+					"allocated_to": boss,
+				},
+			)
+		)
 
 	def test_without_an_approver_the_command_is_rejected_and_nothing_stays(self):
 		maker = make_user("p411.maker2@example.com", ["Manufacturing User"])
 		before = frappe.db.count("Work Order")
-		with mock.patch.object(command_modes, "approver", side_effect=command_rules.Rejected("no_approver", "none")), \
-				self.assertRaises(command_rules.Rejected):
-			command_modes.propose_work_order(cmd("user_initiated", self.ref(maker)), {"user": maker, "capabilities": []})
+		with (
+			mock.patch.object(
+				command_modes, "approver", side_effect=command_rules.Rejected("no_approver", "none")
+			),
+			self.assertRaises(command_rules.Rejected),
+		):
+			command_modes.propose_work_order(
+				cmd("user_initiated", self.ref(maker)), {"user": maker, "capabilities": []}
+			)
 		frappe.db.rollback()
 		self.assertEqual(frappe.db.count("Work Order"), before)
 
@@ -175,10 +245,21 @@ class TestCommandModes(IntegrationTestCase):
 			self.assertTrue(command_policy.covered(creates[ctype]), ctype)
 
 	def test_an_item_without_a_default_bom_is_rejected_not_half_created(self):
-		frappe.get_doc({"doctype": "Item", "item_code": "P414-NOBOM", "item_group": "All Item Groups", "stock_uom": "Nos",
-		                "is_stock_item": 1, "gst_hsn_code": "85044090"}).insert(ignore_permissions=True)
+		frappe.get_doc(
+			{
+				"doctype": "Item",
+				"item_code": "P414-NOBOM",
+				"item_group": "All Item Groups",
+				"stock_uom": "Nos",
+				"is_stock_item": 1,
+				"gst_hsn_code": "85044090",
+			}
+		).insert(ignore_permissions=True)
 		maker = make_user("p411.nobom@example.com", ["Manufacturing User"])
 		raw = cmd("user_initiated", self.ref(maker), item_code="P414-NOBOM")
-		with mock.patch.object(command_modes, "approver", return_value="Administrator"), self.assertRaises(command_rules.Rejected) as e:
+		with (
+			mock.patch.object(command_modes, "approver", return_value="Administrator"),
+			self.assertRaises(command_rules.Rejected) as e,
+		):
 			command_modes.propose_work_order(raw, {"user": maker, "capabilities": ["commands:run"]})
 		self.assertEqual(e.exception.code, "no_bom")

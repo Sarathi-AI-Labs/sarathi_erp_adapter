@@ -9,6 +9,7 @@ override calls the original, but takes a per-process lock first when the PDF is 
 falls back to Chromium at run time (barcodes, scripts, grids, page ranges, PlutoPrint missing) and the request cannot tell which
 happens; other generators run together. The multi-document download is held the same way. Background workers run one job at a time and need no lock.
 """
+
 import threading
 
 import frappe
@@ -39,7 +40,9 @@ def run_serialised(call, chromium: bool):
 def download_pdf(**kwargs):
 	from frappe.utils import print_format
 
-	kwargs.pop("cmd", None)  # Frappe puts the method path in form_dict; the original function does not take it
+	kwargs.pop(
+		"cmd", None
+	)  # Frappe puts the method path in form_dict; the original function does not take it
 
 	chromium = uses_chromium(kwargs.get("format"), kwargs.get("pdf_generator"))
 	return run_serialised(lambda: print_format.download_pdf(**kwargs), chromium)

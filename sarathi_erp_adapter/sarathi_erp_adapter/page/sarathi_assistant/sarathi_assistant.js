@@ -2,7 +2,11 @@
 // The Sarathi Assistant page (story P5-08): ask about work orders, invoices, stock entries or items. The answer is made from the
 // records YOU may see: the server asks Core as you, and Core asks this site for your records, so Frappe's permissions decide.
 frappe.pages["sarathi-assistant"].on_page_load = function (wrapper) {
-	const page = frappe.ui.make_app_page({ parent: wrapper, title: __("Sarathi Assistant"), single_column: true });
+	const page = frappe.ui.make_app_page({
+		parent: wrapper,
+		title: __("Sarathi Assistant"),
+		single_column: true,
+	});
 	const $body = $(`
 		<div class="sarathi-assistant" style="max-width: 720px; padding: 8px 0">
 			<form class="sarathi-assistant-form">
@@ -33,11 +37,18 @@ frappe.pages["sarathi-assistant"].on_page_load = function (wrapper) {
 				const out = r.message || {};
 				$answer.text(out.answer || "");
 				(out.records || []).forEach((rec) => {
-					const label = [rec.name].concat(Object.keys(rec).filter((k) => k !== "name").map((k) => `${k}: ${rec[k]}`)).join(" · ");
+					const label = [rec.name]
+						.concat(
+							Object.keys(rec)
+								.filter((k) => k !== "name")
+								.map((k) => `${k}: ${rec[k]}`)
+						)
+						.join(" · ");
 					$("<li>").text(label).appendTo($records);
 				});
 			},
-			error: () => $answer.text(__("The Sarathi Assistant could not answer. Try again in a moment.")),
+			error: () =>
+				$answer.text(__("The Sarathi Assistant could not answer. Try again in a moment.")),
 		});
 	});
 	$question.trigger("focus");

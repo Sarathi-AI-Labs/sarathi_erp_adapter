@@ -67,7 +67,9 @@
 						$links.append(document.createTextNode(" · Grievance contact: "));
 						$links.append(
 							links.grievance_url
-								? $("<a>", { href: links.grievance_url }).text(links.grievance_contact)
+								? $("<a>", { href: links.grievance_url }).text(
+										links.grievance_contact
+								  )
 								: $("<span>").text(links.grievance_contact)
 						);
 					}

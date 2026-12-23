@@ -28,6 +28,7 @@ class TestDelivery(IntegrationTestCase):
 		priv, _pub = pair()
 		_cpriv, cpub = pair()
 		from sarathi_erp_adapter import core_auth
+
 		core_auth.set_keys("adapter-t-1", priv, "core-t-1", cpub, "http://core.invalid:8080")
 
 	def tearDown(self):
@@ -65,18 +66,30 @@ class TestDelivery(IntegrationTestCase):
 		self.assertEqual(url, "http://core.invalid:8080/v1/events")
 		self.assertTrue(post.call_args.kwargs["headers"]["Authorization"].startswith("Bearer eyJ"))
 		body = post.call_args.kwargs["json"]
-		self.assertEqual((body["event_id"], body["tenant"], body["aggregate_version"]), (event_id, frappe.local.site, 1))
-		row = frappe.db.get_value("Sarathi Outbox Event", event_id, ["status", "sent_at", "attempt_count"], as_dict=True)
+		self.assertEqual(
+			(body["event_id"], body["tenant"], body["aggregate_version"]), (event_id, frappe.local.site, 1)
+		)
+		row = frappe.db.get_value(
+			"Sarathi Outbox Event", event_id, ["status", "sent_at", "attempt_count"], as_dict=True
+		)
 		self.assertEqual((row.status, row.attempt_count), ("Sent", 1))
 		self.assertIsNotNone(row.sent_at)
 
 	def test_a_failure_keeps_the_row_for_a_retry_without_leaking_the_token_or_url(self):
 		import requests
+
 		event_id = self.event()
 		frappe.db.commit()
-		with mock.patch("requests.post", side_effect=requests.ConnectionError("http://core.invalid:8080 refused")):
+		with mock.patch(
+			"requests.post", side_effect=requests.ConnectionError("http://core.invalid:8080 refused")
+		):
 			self.assertEqual(delivery.send(event_id), "Failed")
-		row = frappe.db.get_value("Sarathi Outbox Event", event_id, ["status", "attempt_count", "last_error", "next_attempt_at"], as_dict=True)
+		row = frappe.db.get_value(
+			"Sarathi Outbox Event",
+			event_id,
+			["status", "attempt_count", "last_error", "next_attempt_at"],
+			as_dict=True,
+		)
 		self.assertEqual((row.status, row.attempt_count, row.last_error), ("Failed", 1, "ConnectionError"))
 		self.assertIsNotNone(row.next_attempt_at)
 
@@ -102,13 +115,16 @@ class TestSweeperAndCleanup(IntegrationTestCase):
 		frappe.db.commit()
 
 	def row(self, **values):
-		event_id = outbox.record_event("invoice.submitted", "invoice", self.agg + frappe.generate_hash(length=4), {})
+		event_id = outbox.record_event(
+			"invoice.submitted", "invoice", self.agg + frappe.generate_hash(length=4), {}
+		)
 		frappe.db.set_value("Sarathi Outbox Event", event_id, values)
 		frappe.db.commit()
 		return event_id
 
 	def test_the_sweeper_queues_only_due_pending_and_failed_rows(self):
 		from frappe.utils import add_to_date, now_datetime
+
 		past, future = add_to_date(now_datetime(), minutes=-5), add_to_date(now_datetime(), hours=1)
 		due1 = self.row(status="Pending", next_attempt_at=past)
 		due2 = self.row(status="Failed", next_attempt_at=past)
@@ -119,7 +135,16 @@ class TestSweeperAndCleanup(IntegrationTestCase):
 			delivery.sweep()
 		queued = {c.kwargs["event_id"] for c in enq.call_args_list}
 		self.assertTrue({due1, due2} <= queued)
-		self.assertEqual(len([q for q in queued if frappe.db.get_value("Sarathi Outbox Event", q, "aggregate_name").startswith("TEST-")]), 2)
+		self.assertEqual(
+			len(
+				[
+					q
+					for q in queued
+					if frappe.db.get_value("Sarathi Outbox Event", q, "aggregate_name").startswith("TEST-")
+				]
+			),
+			2,
+		)
 
 	def test_the_tenth_failure_parks_the_row_as_dead(self):
 		event_id = self.row(status="Failed", attempt_count=9)
@@ -132,6 +157,7 @@ class TestSweeperAndCleanup(IntegrationTestCase):
 
 	def test_cleanup_deletes_only_sent_rows_older_than_90_days(self):
 		from frappe.utils import add_to_date, now_datetime
+
 		old, recent = add_to_date(now_datetime(), days=-91), add_to_date(now_datetime(), days=-89)
 		old_sent = self.row(status="Sent", sent_at=old)
 		new_sent = self.row(status="Sent", sent_at=recent)

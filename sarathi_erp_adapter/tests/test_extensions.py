@@ -12,7 +12,9 @@ MIXIN = f"{APP}.extensions.command_marker.SarathiCommandMarkerMixin"
 class TestExtendDoctypeClass(IntegrationTestCase):
 	def test_the_reference_mixin_is_registered_for_the_documents_core_drafts_with_a_marker(self):
 		registered = frappe.get_hooks("extend_doctype_class", app_name=APP)
-		self.assertEqual(registered, {"Sales Invoice": [MIXIN], "Purchase Order": [MIXIN], "Work Order": [MIXIN]})
+		self.assertEqual(
+			registered, {"Sales Invoice": [MIXIN], "Purchase Order": [MIXIN], "Work Order": [MIXIN]}
+		)
 
 	def test_a_sales_invoice_is_the_erpnext_class_extended_by_the_mixin(self):
 		from sarathi_erp_adapter.extensions.command_marker import SarathiCommandMarkerMixin

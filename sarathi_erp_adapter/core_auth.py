@@ -57,7 +57,13 @@ def connect_from_env():
 	frappe.db.commit()
 
 
-def set_keys(adapter_key_id: str, adapter_private_key: str, core_key_id: str, core_public_key: str, core_url: str | None = None):
+def set_keys(
+	adapter_key_id: str,
+	adapter_private_key: str,
+	core_key_id: str,
+	core_public_key: str,
+	core_url: str | None = None,
+):
 	"""Install a tenant's keys (from its vault entry). Prints nothing about the key values."""
 	core_tokens._raw(adapter_private_key, "private")
 	core_tokens._raw(core_public_key, "public")
@@ -79,7 +85,11 @@ def _sign(user: str, caps) -> str:
 
 
 def _restricted(user: str) -> bool:
-	return bool(frappe.db.exists("User Permission", {"user": user, "allow": ["in", list(capabilities.RESTRICTING_DOCTYPES)]}))
+	return bool(
+		frappe.db.exists(
+			"User Permission", {"user": user, "allow": ["in", list(capabilities.RESTRICTING_DOCTYPES)]}
+		)
+	)
 
 
 @frappe.whitelist()
@@ -104,8 +114,13 @@ def _seen(jti: str, exp: int) -> bool:
 	# below delete a fresh row and let a replayed token through
 	frappe.db.delete("Sarathi Token Seen", {"expires_at": ["<", add_to_date(now_datetime(), hours=-1)]})
 	try:
-		frappe.get_doc({"doctype": "Sarathi Token Seen", "jti": jti,
-		                "expires_at": add_to_date(now_datetime(), seconds=max(int(exp - time.time()), 0))}).insert(ignore_permissions=True)
+		frappe.get_doc(
+			{
+				"doctype": "Sarathi Token Seen",
+				"jti": jti,
+				"expires_at": add_to_date(now_datetime(), seconds=max(int(exp - time.time()), 0)),
+			}
+		).insert(ignore_permissions=True)
 	except frappe.DuplicateEntryError:
 		return True
 	frappe.db.commit()
@@ -168,7 +183,9 @@ def fetch_records(doctype: str, fields=None, filters=None, limit: int = 20):
 		rows = list_records(doctype, fields, filters, limit)
 	finally:
 		frappe.set_user(previous)
-	clean, _report = ai_filter.for_ai(json.loads(json.dumps(rows, default=str)))  # Core's answers are AI-bound: salary, bank, PAN... never leave
+	clean, _report = ai_filter.for_ai(
+		json.loads(json.dumps(rows, default=str))
+	)  # Core's answers are AI-bound: salary, bank, PAN... never leave
 	return clean
 
 
@@ -184,5 +201,10 @@ def list_records(doctype, fields=None, filters=None, limit=20) -> list[dict]:
 	allowed = {f.fieldname for f in meta.fields} | {"name", "creation", "modified", "docstatus"}
 	bad = [f for f in list(fields) + list(filters if isinstance(filters, dict) else []) if f not in allowed]
 	if not isinstance(fields, list) or not isinstance(filters, dict) or bad:
-		frappe.throw(_("Unknown or malformed fields: {0}").format(", ".join(map(str, bad)) or "shape"), frappe.ValidationError)
-	return frappe.get_list(doctype, fields=fields, filters=filters, limit_page_length=limit, order_by="modified desc")
+		frappe.throw(
+			_("Unknown or malformed fields: {0}").format(", ".join(map(str, bad)) or "shape"),
+			frappe.ValidationError,
+		)
+	return frappe.get_list(
+		doctype, fields=fields, filters=filters, limit_page_length=limit, order_by="modified desc"
+	)

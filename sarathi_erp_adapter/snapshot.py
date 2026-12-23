@@ -51,16 +51,23 @@ def page(aggregate_type: str, after: str | None, limit) -> dict:
 		for name in picked:
 			doc = frappe.get_doc(doctype, name)
 			event_type = "invoice.cancelled" if doc.docstatus == 2 else "invoice.submitted"
-			rows.append({"aggregate_type": aggregate_type, "aggregate_name": name,
-			             "aggregate_version": outbox.current_version(aggregate_type, name),
-			             "payload": translators.translate(event_type, doc.as_dict())})
+			rows.append(
+				{
+					"aggregate_type": aggregate_type,
+					"aggregate_name": name,
+					"aggregate_version": outbox.current_version(aggregate_type, name),
+					"payload": translators.translate(event_type, doc.as_dict()),
+				}
+			)
 		if has_more_here and picked:
 			next_cursor = f"{doctype}|{picked[-1]}"
 			break
 		if len(rows) >= limit:
 			# Check if a subsequent doctype has at least one row so we don't emit a dangling cursor.
-			for nxt_dt in doctypes[idx + 1:]:
-				if frappe.get_all(nxt_dt, filters={"docstatus": ["in", [1, 2]]}, pluck="name", order_by="name asc", limit=1):
+			for nxt_dt in doctypes[idx + 1 :]:
+				if frappe.get_all(
+					nxt_dt, filters={"docstatus": ["in", [1, 2]]}, pluck="name", order_by="name asc", limit=1
+				):
 					next_cursor = f"{doctype}|{picked[-1]}" if picked else f"{nxt_dt}|"
 					break
 			break
@@ -77,7 +84,9 @@ def events_page(since: str, after: str | None = None, limit: int = 200) -> dict:
 		"""SELECT * FROM `tabSarathi Outbox Event` WHERE created_at > %(since)s
 		AND (%(ct)s = '' OR created_at > %(ct)s OR (created_at = %(ct)s AND name > %(ci)s))
 		ORDER BY created_at, name LIMIT %(limit)s""",
-		{"since": since, "ct": cursor_time, "ci": cursor_id, "limit": limit}, as_dict=True)
+		{"since": since, "ct": cursor_time, "ci": cursor_id, "limit": limit},
+		as_dict=True,
+	)
 	envelopes = [delivery.envelope(r) for r in rows]
 	last = rows[-1] if len(rows) == limit else None
 	return {"events": envelopes, "next": f"{last.created_at}|{last.name}" if last else None}

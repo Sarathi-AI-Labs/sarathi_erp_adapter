@@ -37,8 +37,10 @@ SITE = "clienta.erp.sarathiailabs.com"
 
 def pair():
 	k = Ed25519PrivateKey.generate()
-	return (base64.b64encode(k.private_bytes(Encoding.Raw, PrivateFormat.Raw, NoEncryption())).decode(),
-	        base64.b64encode(k.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)).decode())
+	return (
+		base64.b64encode(k.private_bytes(Encoding.Raw, PrivateFormat.Raw, NoEncryption())).decode(),
+		base64.b64encode(k.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)).decode(),
+	)
 
 
 def forge(priv, claims, header=None, kid="core-1"):
@@ -50,8 +52,17 @@ def forge(priv, claims, header=None, kid="core-1"):
 
 
 def core_claims(**kw):
-	c = {"iss": tk.CORE, "aud": tk.ADAPTER, "iat": 1_000_000, "exp": 1_000_300, "jti": "00000003-1111-4111-8111-000000000003",
-	     "kid": "core-1", "tenant": SITE, "user": "asha@example.com", "capabilities": ["forecasting:read"]}
+	c = {
+		"iss": tk.CORE,
+		"aud": tk.ADAPTER,
+		"iat": 1_000_000,
+		"exp": 1_000_300,
+		"jti": "00000003-1111-4111-8111-000000000003",
+		"kid": "core-1",
+		"tenant": SITE,
+		"user": "asha@example.com",
+		"capabilities": ["forecasting:read"],
+	}
 	c.update(kw)
 	return c
 
@@ -66,11 +77,23 @@ def test_a_core_token_verifies_and_returns_its_claims():
 	assert claims["user"] == "asha@example.com" and claims["capabilities"] == ["forecasting:read"]
 
 
-@pytest.mark.parametrize("patch,code", [
-	({"iss": "x"}, "audience"), ({"aud": "x"}, "audience"), ({"tenant": "other.example.com"}, "tenant"),
-	({"exp": 1_000_400}, "lifetime"), ({"exp": 1_000_000}, "lifetime"), ({"iat": 900_000, "exp": 900_100}, "expired"),
-	({"iat": 1_100_000, "exp": 1_100_100}, "not_yet_valid"), ({"jti": "nope"}, "claims"), ({"capabilities": ["a:b", "a:b"]}, "claims"),
-	({"capabilities": ["forecast*"]}, "claims"), ({"user": ""}, "claims"), ({"kid": "other"}, "claims")])
+@pytest.mark.parametrize(
+	"patch,code",
+	[
+		({"iss": "x"}, "audience"),
+		({"aud": "x"}, "audience"),
+		({"tenant": "other.example.com"}, "tenant"),
+		({"exp": 1_000_400}, "lifetime"),
+		({"exp": 1_000_000}, "lifetime"),
+		({"iat": 900_000, "exp": 900_100}, "expired"),
+		({"iat": 1_100_000, "exp": 1_100_100}, "not_yet_valid"),
+		({"jti": "nope"}, "claims"),
+		({"capabilities": ["a:b", "a:b"]}, "claims"),
+		({"capabilities": ["forecast*"]}, "claims"),
+		({"user": ""}, "claims"),
+		({"kid": "other"}, "claims"),
+	],
+)
 def test_every_bad_claim_is_refused_with_its_code(patch, code):
 	priv, pub = pair()
 	with pytest.raises(tk.TokenError) as e:
@@ -81,10 +104,15 @@ def test_every_bad_claim_is_refused_with_its_code(patch, code):
 def test_wrong_algorithm_unknown_key_wrong_key_and_garbage_are_refused():
 	priv, pub = pair()
 	other_priv, _ = pair()
-	cases = [(forge(priv, core_claims(), header={"alg": "none", "kid": "core-1"}), "algorithm"),
-	         (forge(priv, core_claims(), header={"alg": "HS256", "kid": "core-1"}), "algorithm"),
-	         (forge(priv, core_claims(), kid="zzz", header={"alg": "EdDSA", "kid": "zzz"}), "unknown_key"),
-	         (forge(other_priv, core_claims()), "signature"), ("a.b", "malformed"), ("a.b.c", "malformed"), ("x" * 5000, "malformed")]
+	cases = [
+		(forge(priv, core_claims(), header={"alg": "none", "kid": "core-1"}), "algorithm"),
+		(forge(priv, core_claims(), header={"alg": "HS256", "kid": "core-1"}), "algorithm"),
+		(forge(priv, core_claims(), kid="zzz", header={"alg": "EdDSA", "kid": "zzz"}), "unknown_key"),
+		(forge(other_priv, core_claims()), "signature"),
+		("a.b", "malformed"),
+		("a.b.c", "malformed"),
+		("x" * 5000, "malformed"),
+	]
 	for token, code in cases:
 		with pytest.raises(tk.TokenError) as e:
 			verify(token, {"core-1": pub})
@@ -101,7 +129,11 @@ def test_a_repeat_is_refused_and_nothing_is_recorded_for_a_token_that_failed_ear
 	assert e.value.code == "replay"
 	seen_calls.clear()
 	with pytest.raises(tk.TokenError):
-		verify(forge(priv, core_claims(tenant="x.y")), {"core-1": pub}, seen=lambda j, e: seen_calls.append(j) or False)
+		verify(
+			forge(priv, core_claims(tenant="x.y")),
+			{"core-1": pub},
+			seen=lambda j, e: seen_calls.append(j) or False,
+		)
 	assert seen_calls == []
 
 
@@ -110,12 +142,25 @@ def test_an_adapter_token_has_the_contract_claims_and_a_short_life():
 	token = tk.sign(priv, "adapter-a-1", SITE, "asha@example.com", ["events:write"], now=1_000_000)
 	header, payload = (json.loads(tk._unb64(p)) for p in token.split(".")[:2])
 	assert header == {"alg": "EdDSA", "typ": "JWT", "kid": "adapter-a-1"}
-	assert payload["iss"] == tk.ADAPTER and payload["aud"] == tk.CORE and payload["exp"] - payload["iat"] == 300
+	assert (
+		payload["iss"] == tk.ADAPTER and payload["aud"] == tk.CORE and payload["exp"] - payload["iat"] == 300
+	)
 	assert set(payload) == {"iss", "aud", "iat", "exp", "jti", "kid", "tenant", "user", "capabilities"}
 
 
-@pytest.mark.parametrize("kw", [{"ttl": 301}, {"ttl": 0}, {"ttl": True}, {"user": ""}, {"tenant": "UPPER.example"},
-                                {"capabilities": ["a:b", "a:b"]}, {"capabilities": ["*"]}, {"kid": "bad kid"}])
+@pytest.mark.parametrize(
+	"kw",
+	[
+		{"ttl": 301},
+		{"ttl": 0},
+		{"ttl": True},
+		{"user": ""},
+		{"tenant": "UPPER.example"},
+		{"capabilities": ["a:b", "a:b"]},
+		{"capabilities": ["*"]},
+		{"kid": "bad kid"},
+	],
+)
 def test_signing_refuses_a_bad_request(kw):
 	priv, _ = pair()
 	args = dict(kid="k1", tenant=SITE, user="u", capabilities=["events:write"], ttl=300) | kw
@@ -135,13 +180,18 @@ def test_claims_validate_against_the_contract_TokenClaims_schema():
 		pytest.skip("set SARATHI_CONTRACTS_SRC")
 	jsonschema = pytest.importorskip("jsonschema")
 	from referencing import Registry, Resource
+
 	d = Path(src) / "sarathi_contracts" / "v1" / "schemas"
 	reg = Registry()
 	for f in d.glob("*.json"):
 		reg = reg.with_resource(f.name, Resource.from_contents(json.loads(f.read_text())))
 	priv, _ = pair()
-	claims = json.loads(tk._unb64(tk.sign(priv, "k1", SITE, "asha@example.com", ["events:write"]).split(".")[1]))
-	jsonschema.Draft202012Validator(json.loads((d / "TokenClaims.json").read_text()), registry=reg).validate(claims)
+	claims = json.loads(
+		tk._unb64(tk.sign(priv, "k1", SITE, "asha@example.com", ["events:write"]).split(".")[1])
+	)
+	jsonschema.Draft202012Validator(json.loads((d / "TokenClaims.json").read_text()), registry=reg).validate(
+		claims
+	)
 
 
 def test_the_adapters_token_verifies_in_cores_own_verifier():
@@ -154,19 +204,27 @@ def test_the_adapters_token_verifies_in_cores_own_verifier():
 	ring = core.PublicKeyRing()
 	ring.add("adapter-a-1", base64.b64decode(pub))
 	claims = core.Verifier(core.Direction.ADAPTER_TO_CORE, ring, core.ReplayCache()).verify(
-		tk.sign(priv, "adapter-a-1", SITE, "asha@example.com", ["analytics:read"]))
+		tk.sign(priv, "adapter-a-1", SITE, "asha@example.com", ["analytics:read"])
+	)
 	assert claims.tenant == SITE and claims.capabilities == ("analytics:read",)
 
 
 # ---- capabilities ---------------------------------------------------------------------------------------------------
 
+
 def test_capabilities_differ_for_two_users_with_different_roles():
 	stock = cap.derive({"Stock User"}, restricted=False)
 	admin = cap.derive({"System Manager"}, restricted=False)
 	assert stock == ["forecasting:read", "planning:read"]
-	assert cap.derive({"Stock User", "Desk User"}, restricted=False) == ["agents:read", "forecasting:read", "planning:read"]  # the Assistant
+	assert cap.derive({"Stock User", "Desk User"}, restricted=False) == [
+		"agents:read",
+		"forecasting:read",
+		"planning:read",
+	]  # the Assistant
 	assert set(stock) < set(admin) and "settings:read" in admin and "settings:read" not in stock
-	assert "jobs:support" in admin and "jobs:support" not in stock  # only a System Manager may list failed jobs
+	assert (
+		"jobs:support" in admin and "jobs:support" not in stock
+	)  # only a System Manager may list failed jobs
 
 
 def test_company_or_territory_restriction_removes_the_tenant_wide_capability_only():
@@ -179,4 +237,7 @@ def test_unknown_roles_give_nothing_and_every_name_is_a_valid_capability():
 	for caps in cap.ROLE_CAPABILITIES.values():
 		assert all(tk._CAPABILITY.match(c) for c in caps)
 	assert cap.SYSTEM_CAPABILITIES == ("events:write", "reconcile:read", "ai:read")
-	assert not any(set(cap.SYSTEM_CAPABILITIES + cap.SERVICE_CAPABILITIES) & set(c) for c in cap.ROLE_CAPABILITIES.values())
+	assert not any(
+		set(cap.SYSTEM_CAPABILITIES + cap.SERVICE_CAPABILITIES) & set(c)
+		for c in cap.ROLE_CAPABILITIES.values()
+	)

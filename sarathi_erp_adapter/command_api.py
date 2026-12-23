@@ -17,7 +17,9 @@ import frappe
 from sarathi_erp_adapter import command_rules as rules
 from sarathi_erp_adapter import core_auth
 
-MAX_BODY_BYTES = 256 * 1024  # a command is a small JSON object; the whole body is stored in the log, so it is capped before it is parsed
+MAX_BODY_BYTES = (
+	256 * 1024
+)  # a command is a small JSON object; the whole body is stored in the log, so it is capped before it is parsed
 
 HANDLERS: dict[tuple[str, int], object] = {}
 LOG = "Sarathi Command Log"
@@ -62,10 +64,20 @@ def _stored(command_id: str) -> dict | None:
 
 
 def _log_received(command_id: str, raw: dict, mode: str, actor: str) -> None:
-	frappe.get_doc({"doctype": LOG, "command_id": command_id, "command_type": str(raw.get("command_type"))[:64],
-	                "command_version": raw.get("command_version") if isinstance(raw.get("command_version"), int) else 0,
-	                "mode": mode, "actor": actor[:140], "status": "Received",
-	                "request": json.dumps(raw, sort_keys=True, default=str)}).insert(ignore_permissions=True)
+	frappe.get_doc(
+		{
+			"doctype": LOG,
+			"command_id": command_id,
+			"command_type": str(raw.get("command_type"))[:64],
+			"command_version": raw.get("command_version")
+			if isinstance(raw.get("command_version"), int)
+			else 0,
+			"mode": mode,
+			"actor": actor[:140],
+			"status": "Received",
+			"request": json.dumps(raw, sort_keys=True, default=str),
+		}
+	).insert(ignore_permissions=True)
 
 
 def _discard_partial_work(command_id: str, raw: dict, mode: str, actor: str) -> None:
@@ -93,27 +105,51 @@ def execute(raw: dict, claims: dict) -> dict:
 		rules.check(raw, frappe.local.site)
 		handler = HANDLERS.get((raw["command_type"], raw["command_version"]))
 		if handler is None:
-			out = rules.result(command_id, "failed", actor, mode, error=("not_implemented", "no handler for this command yet"))
+			out = rules.result(
+				command_id,
+				"failed",
+				actor,
+				mode,
+				error=("not_implemented", "no handler for this command yet"),
+			)
 		else:
 			out = rules.result(command_id, "created", actor, mode, document=handler(raw, claims))
 	except rules.Rejected as exc:
-		_discard_partial_work(command_id, raw, mode, actor)  # a draft inserted before the approver was refused must not survive
+		_discard_partial_work(
+			command_id, raw, mode, actor
+		)  # a draft inserted before the approver was refused must not survive
 		out = rules.result(command_id, "rejected", actor, mode, error=(exc.code, exc.message))
 	except frappe.PermissionError:
 		_discard_partial_work(command_id, raw, mode, actor)
-		out = rules.result(command_id, "rejected", actor, mode, error=("permission_denied", "the user may not do this"))
+		out = rules.result(
+			command_id, "rejected", actor, mode, error=("permission_denied", "the user may not do this")
+		)
 	except Exception:
-		_discard_partial_work(command_id, raw, mode, actor)  # roll back first: a rollback after log_error would erase the Error Log row
-		frappe.log_error(title="Sarathi command failed")  # the traceback stays in the Error Log, not in the answer
-		out = rules.result(command_id, "failed", actor, mode, error=("internal_error", "the command could not be completed"))
+		_discard_partial_work(
+			command_id, raw, mode, actor
+		)  # roll back first: a rollback after log_error would erase the Error Log row
+		frappe.log_error(
+			title="Sarathi command failed"
+		)  # the traceback stays in the Error Log, not in the answer
+		out = rules.result(
+			command_id, "failed", actor, mode, error=("internal_error", "the command could not be completed")
+		)
 	_finish(command_id, out)
 	return out
 
 
 def _finish(command_id: str, out: dict) -> None:
 	doc = out.get("document") or {}
-	frappe.db.set_value(LOG, command_id, {
-		"status": out["status"].title(), "result": json.dumps(out, sort_keys=True), "document_type": doc.get("document_type"),
-		"document_name": doc.get("document_name"), "error_code": (out.get("error") or {}).get("code"),
-		"completed_at": frappe.utils.now_datetime()})
+	frappe.db.set_value(
+		LOG,
+		command_id,
+		{
+			"status": out["status"].title(),
+			"result": json.dumps(out, sort_keys=True),
+			"document_type": doc.get("document_type"),
+			"document_name": doc.get("document_name"),
+			"error_code": (out.get("error") or {}).get("code"),
+			"completed_at": frappe.utils.now_datetime(),
+		},
+	)
 	frappe.db.commit()

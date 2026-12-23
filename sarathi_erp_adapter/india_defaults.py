@@ -54,4 +54,3 @@ def verify() -> None:
 	problems = check()
 	if problems:
 		frappe.throw("Not on the Indian defaults: " + "; ".join(problems))
-

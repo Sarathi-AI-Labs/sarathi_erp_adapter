@@ -45,7 +45,10 @@ def links() -> dict:
 			"source_url": f"{REPO}/releases/tag/{current}",
 			"notices_url": f"{REPO}/releases/download/{current}/{NOTICES_FILE}",
 		}
-	return {**base, **privacy.get()}  # the customer's privacy notice and grievance contact, empty when not set (story P7-05)
+	return {
+		**base,
+		**privacy.get(),
+	}  # the customer's privacy notice and grievance contact, empty when not set (story P7-05)
 
 
 @frappe.whitelist(allow_guest=True, methods=["GET"])
@@ -63,7 +66,9 @@ def footer_links_html() -> str:
 	data = {key: escape(value, quote=True) for key, value in links().items()}
 	privacy = ""
 	if data["privacy_notice_url"]:
-		privacy += f' · <a href="{data["privacy_notice_url"]}" rel="noopener" target="_blank">Privacy notice</a>'
+		privacy += (
+			f' · <a href="{data["privacy_notice_url"]}" rel="noopener" target="_blank">Privacy notice</a>'
+		)
 	if data["grievance_contact"]:
 		contact = (
 			f'<a href="{data["grievance_url"]}">{data["grievance_contact"]}</a>'

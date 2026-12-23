@@ -27,7 +27,11 @@ class TestPlanDefinitions(IntegrationTestCase):
 		root = Path(frappe.get_app_path("hrms"))
 		modules = {json.loads(f.read_text())["module"] for f in root.glob("*/workspace/*/*.json")}
 		self.assertGreaterEqual(len(modules), 9, "the HRMS workspaces were not found")
-		self.assertEqual(modules - set(plans.ADDONS["hr_payroll"].modules), set(), "an HRMS workspace module is not hidden by the add-on")
+		self.assertEqual(
+			modules - set(plans.ADDONS["hr_payroll"].modules),
+			set(),
+			"an HRMS workspace module is not hidden by the add-on",
+		)
 
 	def test_lite_and_manufacturing_are_defined_in_code_with_the_architecture_apps(self):
 		from sarathi_erp_adapter import plans
@@ -72,7 +76,9 @@ class TestPlanDefinitions(IntegrationTestCase):
 		self.assertEqual(plans.apps_for("lite", ["crm"])[-2:], ["crm", "sarathi_agpl_adapter"])
 		# whatever order the add-ons are given in, the apps come in the add-on table's order: hrms, crm, helpdesk, then the adapter
 		both = plans.apps_for("manufacturing", ["helpdesk", "crm", "hr_payroll"])
-		self.assertEqual(both, [*plans.PLANS["manufacturing"].apps, "hrms", "crm", "helpdesk", "sarathi_agpl_adapter"])
+		self.assertEqual(
+			both, [*plans.PLANS["manufacturing"].apps, "hrms", "crm", "helpdesk", "sarathi_agpl_adapter"]
+		)
 		self.assertNotIn("sarathi_agpl_adapter", plans.apps_for("lite", ["hr_payroll"]))
 
 	def test_needs_suite_says_which_tenants_need_a_suite_server(self):
@@ -235,9 +241,11 @@ class TestSuiteAddonVisibility(IntegrationTestCase):
 			calls[hidden] = set(modules)
 
 		conf = {"sarathi_plan": "lite", "sarathi_addons": addons}
-		with mock.patch.object(plans, "_set_modules_hidden", side_effect=record), mock.patch.object(
-			frappe, "conf", frappe._dict(conf)
-		), mock.patch.object(frappe, "clear_cache"):
+		with (
+			mock.patch.object(plans, "_set_modules_hidden", side_effect=record),
+			mock.patch.object(frappe, "conf", frappe._dict(conf)),
+			mock.patch.object(frappe, "clear_cache"),
+		):
 			plans.apply()
 		return calls
 

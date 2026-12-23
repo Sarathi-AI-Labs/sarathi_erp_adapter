@@ -6,13 +6,20 @@ from pathlib import Path
 
 import pytest
 
-spec = importlib.util.spec_from_file_location("totals", Path(__file__).resolve().parents[1] / "sarathi_erp_adapter" / "totals.py")
+spec = importlib.util.spec_from_file_location(
+	"totals", Path(__file__).resolve().parents[1] / "sarathi_erp_adapter" / "totals.py"
+)
 tt = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(tt)
 
 
 def test_identical_totals_are_clean_even_when_written_differently():
-	assert tt.differences({"invoice": {"count": 3, "total": "300.10"}}, {"invoice": {"count": 3, "total": "300.100000"}}) == []
+	assert (
+		tt.differences(
+			{"invoice": {"count": 3, "total": "300.10"}}, {"invoice": {"count": 3, "total": "300.100000"}}
+		)
+		== []
+	)
 	assert tt.differences({}, {}) == []
 
 
@@ -23,12 +30,19 @@ def test_one_missing_document_is_reported_as_exactly_that_difference():
 
 
 def test_a_type_only_one_side_has_is_a_difference():
-	assert tt.differences({"invoice": {"count": 1, "total": "5"}}, {}) == ["invoice: count ERP 1, Core 0", "invoice: total ERP 5, Core 0"]
-	assert tt.differences({}, {"stock_entry": {"count": 2, "total": "0"}}) == ["stock_entry: count ERP 0, Core 2"]
+	assert tt.differences({"invoice": {"count": 1, "total": "5"}}, {}) == [
+		"invoice: count ERP 1, Core 0",
+		"invoice: total ERP 5, Core 0",
+	]
+	assert tt.differences({}, {"stock_entry": {"count": 2, "total": "0"}}) == [
+		"stock_entry: count ERP 0, Core 2"
+	]
 
 
 def test_a_total_that_differs_by_a_cent_is_a_difference_with_equal_counts():
-	assert tt.differences({"i": {"count": 1, "total": "10.00"}}, {"i": {"count": 1, "total": "10.01"}}) == ["i: total ERP 10.00, Core 10.01"]
+	assert tt.differences({"i": {"count": 1, "total": "10.00"}}, {"i": {"count": 1, "total": "10.01"}}) == [
+		"i: total ERP 10.00, Core 10.01"
+	]
 
 
 def test_a_non_numeric_total_is_refused():
@@ -36,7 +50,10 @@ def test_a_non_numeric_total_is_refused():
 		tt.differences({"i": {"count": 1, "total": "abc"}}, {"i": {"count": 1, "total": "1"}})
 
 
-@pytest.mark.parametrize("given,expected", [(None, 200), (0, 200), (-5, 200), (True, 200), ("9", 200), (10, 10), (500, 500), (9999, 500)])
+@pytest.mark.parametrize(
+	"given,expected",
+	[(None, 200), (0, 200), (-5, 200), (True, 200), ("9", 200), (10, 10), (500, 500), (9999, 500)],
+)
 def test_page_sizes_are_clamped(given, expected):
 	assert tt.clamp_limit(given) == expected
 

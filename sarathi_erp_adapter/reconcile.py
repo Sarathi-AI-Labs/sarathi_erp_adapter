@@ -24,7 +24,8 @@ def erp_totals() -> dict:
 		total_sum = totals.money(0)
 		for doctype in totals.doctypes_for(kind):
 			count, total = frappe.db.sql(
-				f"SELECT COUNT(*), COALESCE(SUM(grand_total), 0) FROM `tab{doctype}` WHERE docstatus IN (1, 2)")[0]
+				f"SELECT COUNT(*), COALESCE(SUM(grand_total), 0) FROM `tab{doctype}` WHERE docstatus IN (1, 2)"
+			)[0]
 			total_count += int(count)
 			total_sum += totals.money(total)
 		out[kind] = {"count": total_count, "total": translators.decimal(total_sum, "total")}
@@ -35,8 +36,11 @@ def core_totals() -> dict:
 	settings = frappe.get_single(core_auth.SETTINGS)
 	if not settings.core_url:
 		raise RuntimeError("Core URL is not set")
-	resp = requests.get(f"{settings.core_url.rstrip('/')}/v1/reconciliation", timeout=TIMEOUT_SECONDS,
-	                    headers={"Authorization": f"Bearer {core_auth.system_token(('reconcile:read',))}"})
+	resp = requests.get(
+		f"{settings.core_url.rstrip('/')}/v1/reconciliation",
+		timeout=TIMEOUT_SECONDS,
+		headers={"Authorization": f"Bearer {core_auth.system_token(('reconcile:read',))}"},
+	)
 	if resp.status_code != 200:
 		raise RuntimeError(f"Core answered {resp.status_code}")
 	return resp.json()["totals"]
@@ -51,13 +55,28 @@ def run() -> str:
 		diffs = totals.differences(erp, core)
 		status = "Differs" if diffs else "Clean"
 	except (RuntimeError, requests.RequestException, ValueError, KeyError, frappe.ValidationError) as exc:
-		status, error = "Error", type(exc).__name__ if isinstance(exc, requests.RequestException) else str(exc)[:140]
+		status, error = (
+			"Error",
+			type(exc).__name__ if isinstance(exc, requests.RequestException) else str(exc)[:140],
+		)
 	undelivered = frappe.db.count("Sarathi Outbox Event", {"status": ["in", ["Pending", "Failed"]]})
-	frappe.get_doc({"doctype": "Sarathi Reconciliation Report", "run_date": today(), "ran_at": now_datetime(), "status": status,
-	                "differences": json.dumps(diffs), "error": error, "undelivered_events": undelivered,
-	                "erp_totals": json.dumps(erp, sort_keys=True), "core_totals": json.dumps(core, sort_keys=True)}).insert(ignore_permissions=True)
+	frappe.get_doc(
+		{
+			"doctype": "Sarathi Reconciliation Report",
+			"run_date": today(),
+			"ran_at": now_datetime(),
+			"status": status,
+			"differences": json.dumps(diffs),
+			"error": error,
+			"undelivered_events": undelivered,
+			"erp_totals": json.dumps(erp, sort_keys=True),
+			"core_totals": json.dumps(core, sort_keys=True),
+		}
+	).insert(ignore_permissions=True)
 	if status != "Clean":
-		frappe.log_error(title=f"Sarathi reconciliation {status.lower()}: {frappe.local.site}",
-		                 message="\n".join(diffs or [error or ""]) + f"\nundelivered events: {undelivered}")
+		frappe.log_error(
+			title=f"Sarathi reconciliation {status.lower()}: {frappe.local.site}",
+			message="\n".join(diffs or [error or ""]) + f"\nundelivered events: {undelivered}",
+		)
 	frappe.db.commit()
 	return status
