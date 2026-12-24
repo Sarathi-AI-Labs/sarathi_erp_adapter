@@ -334,3 +334,11 @@ def hide_from_boot(bootinfo) -> None:
 	for field, value in list((bootinfo.get("user") or {}).items()):
 		if isinstance(value, list) and field.startswith(("can_", "all_read")):
 			bootinfo.user[field] = [d for d in value if d not in removed_doctypes()]
+	# address -> module, for the desk's "switched off" message (public/js/switched_off.js)
+	addresses = {}
+	for key, kept in removed().items():
+		inside = {"module": ("in", _modules_of([MODULES[key].app]))}
+		names = frappe.get_all("DocType", {**inside, "istable": 0}, pluck="name")
+		names += frappe.get_all("Page", inside, pluck="name") + list(kept.get("workspaces") or [])
+		addresses |= {frappe.scrub(name).replace("_", "-"): MODULES[key].label for name in names}
+	bootinfo["sarathi_switched_off"] = addresses

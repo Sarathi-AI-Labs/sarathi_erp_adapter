@@ -13,6 +13,7 @@ def setup() -> None:
 		branding,
 		custom_fields,
 		minors,
+		my_modules,
 		plans,
 		print_settings,
 		privacy,
@@ -26,6 +27,7 @@ def setup() -> None:
 	service_user.apply()  # needs the role above (P4-12)
 	plans.apply()
 	print_settings.apply()
+	my_modules.apply()  # the entry in the user menu (P8-06)
 	audit_trail.apply()  # the books' audit trail is always on (P7-02)
 	minors.apply()  # guardian-consent fields on Employee (P7-07)
 	privacy.apply()  # privacy notice and grievance contact fields on Website Settings (P7-05)

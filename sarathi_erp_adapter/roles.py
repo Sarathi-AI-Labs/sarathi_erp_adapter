@@ -13,6 +13,10 @@ import frappe
 ROLES: dict[str, dict] = {
 	"Sarathi Automation": {"desk_access": 0, "disabled": 0},
 	"Sarathi Support": {"desk_access": 1, "disabled": 0},  # the outbox screen (P4-05); read and replay only
+	"Sarathi Account Owner": {
+		"desk_access": 1,
+		"disabled": 0,
+	},  # My Modules (P8-06): the customer's own decision maker
 }
 
 

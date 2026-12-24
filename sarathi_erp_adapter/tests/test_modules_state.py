@@ -148,6 +148,7 @@ class TestHrOffAndOn(IntegrationTestCase):
 		frappe.get_list("Employee")
 		boot = frappe._dict(user=frappe._dict(can_read=["Leave Type", "Customer"], name="x"))
 		ms.hide_from_boot(boot)
+		self.assertEqual(boot["sarathi_switched_off"]["leave-type"], "HR & Payroll")
 		self.assertEqual(boot.user.can_read, ["Customer"])
 
 		frappe.set_user("Administrator")
