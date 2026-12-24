@@ -137,16 +137,17 @@ def due() -> dict | None:
 	row = row[0]
 	if row.status == WAITING and get_datetime(row.run_at) > now_datetime():
 		if not row.warned and get_datetime(row.run_at) <= add_to_date(now_datetime(), minutes=WARN_MINUTES):
-			frappe.publish_realtime(
-				"msgprint",
-				_(
-					"From {0} nobody can save anything in Sarathi ERP for a few minutes. Please save your work before."
-				).format(get_datetime(row.run_at).strftime("%H:%M")),
-				room="all",
-			)
+			warn_people(get_datetime(row.run_at))
 			frappe.db.set_value(DOCTYPE, row.name, "warned", 1)
 		return None
 	return {k: row[k] for k in ("name", "action", "module", "status")}
+
+
+def warn_people(run_at) -> None:
+	text = _(
+		"From {0} nobody can save anything in Sarathi ERP for a few minutes. Please save your work before."
+	)
+	frappe.publish_realtime("msgprint", text.format(run_at.strftime("%H:%M")), room="all")
 
 
 def started(name: str) -> None:
@@ -219,19 +220,23 @@ class SwitchedOffPage(TemplatePage):
 
 
 def apply() -> None:
-	"""My Modules in the user menu, for the role only. Idempotent."""
+	"""My Modules and Updates in the user menu, for the role only. Idempotent."""
 	nav = frappe.get_single("Navbar Settings")
-	if any(row.route == "/desk/my-modules" for row in nav.settings_dropdown):
+	before = len(nav.settings_dropdown)
+	for label, route in (("My Modules", "/desk/my-modules"), ("Updates", "/desk/sarathi-updates")):
+		if any(row.route == route for row in nav.settings_dropdown):
+			continue
+		nav.append(
+			"settings_dropdown",
+			{
+				"item_label": label,
+				"item_type": "Route",
+				"route": route,
+				"condition": f'frappe.user.has_role("{ROLE}")',
+				"is_standard": 0,
+			},
+		)
+	if len(nav.settings_dropdown) == before:
 		return
-	nav.append(
-		"settings_dropdown",
-		{
-			"item_label": "My Modules",
-			"item_type": "Route",
-			"route": "/desk/my-modules",
-			"condition": f'frappe.user.has_role("{ROLE}")',
-			"is_standard": 0,
-		},
-	)
 	nav.flags.ignore_permissions = True
 	nav.save()

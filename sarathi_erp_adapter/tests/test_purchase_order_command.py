@@ -213,6 +213,7 @@ class TestPurchaseOrderCommand(IntegrationTestCase):
 		self.assertEqual(e.exception.code, "not_allowed")
 
 	def test_the_approver_for_a_purchase_order_is_a_purchase_manager_when_none_is_named(self):
+		make_user("p507.maker@example.com", [command_modes.APPROVER_ROLE])  # a new site has none
 		with settings({"sarathi_approver": None}):
 			self.assertEqual(command_modes.approver("Purchase Manager"), self.boss)
 			self.assertEqual(command_modes.approver(), command_modes.approver(command_modes.APPROVER_ROLE))
