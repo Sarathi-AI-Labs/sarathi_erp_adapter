@@ -23,7 +23,7 @@ app_license = "gpl-3.0"
 # ----------------------
 # The name, favicon, splash and footer are settings documents, set by `branding.apply()` from `install.setup()`.
 app_logo_url = "/assets/sarathi_erp_adapter/images/sarathi-erp-logo.svg"
-app_include_js = "/assets/sarathi_erp_adapter/js/about.js"
+app_include_js = ["/assets/sarathi_erp_adapter/js/about.js", "/assets/sarathi_erp_adapter/js/switched_off.js"]
 
 # Source code and Open-source notices links (P1-12): the About dialog reads them from the boot, the website footer from
 # the page context. The running release comes from the image (SARATHI_RELEASE), never from the database.
@@ -75,6 +75,9 @@ doc_events = {
 # Their DocTypes stay in the database; these keep people out of them. Both return at once on a site with nothing removed.
 has_permission = {"*": "sarathi_erp_adapter.modules_state.has_permission"}
 permission_query_conditions = {"*": "sarathi_erp_adapter.modules_state.list_condition"}
+page_renderer = [
+	"sarathi_erp_adapter.my_modules.SwitchedOffPage"
+]  # /crm and the like when switched off (P8-06)
 
 # Scheduled jobs
 # --------------
