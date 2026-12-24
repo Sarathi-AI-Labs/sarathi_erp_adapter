@@ -27,7 +27,10 @@ app_include_js = "/assets/sarathi_erp_adapter/js/about.js"
 
 # Source code and Open-source notices links (P1-12): the About dialog reads them from the boot, the website footer from
 # the page context. The running release comes from the image (SARATHI_RELEASE), never from the database.
-boot_session = "sarathi_erp_adapter.notices.boot_session"
+boot_session = [
+	"sarathi_erp_adapter.notices.boot_session",
+	"sarathi_erp_adapter.modules_state.hide_from_boot",
+]
 update_website_context = "sarathi_erp_adapter.notices.update_website_context"
 
 # Install and migrate
@@ -66,6 +69,12 @@ doc_events = {
 	"Employee": {"validate": "sarathi_erp_adapter.minors.validate"},
 	"Version": {"on_trash": "sarathi_erp_adapter.audit_trail.refuse_version_delete"},
 }
+
+# Removed modules (P8-05)
+# -----------------------
+# Their DocTypes stay in the database; these keep people out of them. Both return at once on a site with nothing removed.
+has_permission = {"*": "sarathi_erp_adapter.modules_state.has_permission"}
+permission_query_conditions = {"*": "sarathi_erp_adapter.modules_state.list_condition"}
 
 # Scheduled jobs
 # --------------

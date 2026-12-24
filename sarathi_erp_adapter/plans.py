@@ -130,7 +130,10 @@ def apply() -> None:
 	plan = frappe.conf.get("sarathi_plan")
 	if plan not in PLANS:
 		return  # unset or unknown: leave the site as it is
-	enabled = set(frappe.conf.get("sarathi_addons") or [])
+	# an add-on the customer removed stays hidden, although they still have it (modules_state.py)
+	enabled = set(frappe.conf.get("sarathi_addons") or []) - set(
+		frappe.conf.get("sarathi_removed_modules") or {}
+	)
 	hidden = set(PLANS[plan].hidden_modules)
 	managed = {
 		m for p in PLANS.values() for m in p.hidden_modules
