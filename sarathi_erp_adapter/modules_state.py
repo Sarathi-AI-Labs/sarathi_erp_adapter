@@ -3,7 +3,7 @@
 
 A module is Never added, On or Removed. Removing it takes its apps off Frappe's list of installed apps, which ends its hooks, scheduled
 jobs, web pages and API; nothing is deleted. Its DocTypes stay in the database, so this file also blocks its records, reports and
-workspaces for everybody but Administrator. `uninstall-app` is never used, and `install-app` never for a Removed module.
+workspaces for everybody but Administrator. No app is ever uninstalled, and a Removed module is never installed again.
 
 A migrate deletes the definitions of apps that are not on the list. Every migrate must therefore run between `before_safe_migrate` and
 `after_safe_migrate`: removed modules are on the list while it runs, so their data is brought up to date like the rest.
@@ -53,7 +53,9 @@ def apps_to_take_off(key: str, installed: list[str]) -> list[str]:
 	module = MODULES[key]
 	for other in module.needed_by:
 		if MODULES[other].app in installed:
-			raise ValueError(f"{MODULES[other].label} needs {module.label}: remove {MODULES[other].label} first")
+			raise ValueError(
+				f"{MODULES[other].label} needs {module.label}: remove {MODULES[other].label} first"
+			)
 	others = [m.app for k, m in MODULES.items() if k != key and m.full_build and m.app in installed]
 	if module.full_build and not others and AGPL_ADAPTER in installed:
 		return [AGPL_ADAPTER, module.app]
@@ -79,12 +81,17 @@ def with_apps(installed: list[str], where: dict[str, list[str]]) -> list[str]:
 # ---------
 
 
+def _installed() -> list[str]:
+	"""A copy: Frappe hands out its cached list and changes that same list when an app is taken off."""
+	return list(frappe.get_installed_apps())
+
+
 def removed() -> dict:
 	return frappe.conf.get(KEY) or {}
 
 
 def states() -> dict[str, str]:
-	return states_of(frappe.get_installed_apps(), removed())
+	return states_of(_installed(), removed())
 
 
 def _save(records: dict) -> None:
@@ -100,7 +107,7 @@ def _save(records: dict) -> None:
 def _set_installed(apps: list[str]) -> None:
 	from frappe.installer import add_to_installed_apps, remove_from_installed_apps
 
-	now = frappe.get_installed_apps()
+	now = _installed()
 	for app in [a for a in now if a not in apps]:
 		remove_from_installed_apps(app)
 	for app in [a for a in apps if a not in now]:
@@ -134,7 +141,10 @@ def _hide(apps: list[str]) -> dict[str, list[str]]:
 	workspaces = frappe.get_all("Workspace", {"module": ("in", modules), "is_hidden": 0}, pluck="name")
 	# An SQL report reads the tables itself and never asks for permission on a record.
 	reports = frappe.get_all(
-		"Report", {"disabled": 0}, or_filters={"module": ("in", modules), "ref_doctype": ("in", doctypes)}, pluck="name"
+		"Report",
+		{"disabled": 0},
+		or_filters={"module": ("in", modules), "ref_doctype": ("in", doctypes)},
+		pluck="name",
 	)
 	for name in workspaces:
 		frappe.db.set_value("Workspace", name, "is_hidden", 1, update_modified=False)
@@ -174,7 +184,7 @@ def drop_waiting_jobs(apps: list[str], queues, site: str) -> int:
 def take_off(key: str) -> dict:
 	from frappe.utils.background_jobs import get_queues
 
-	before = frappe.get_installed_apps()
+	before = _installed()
 	state = states_of(before, removed()).get(key)
 	if state == REMOVED:
 		return {"message": f"{MODULES[key].label} is already removed", "changed": False}
@@ -197,7 +207,7 @@ def take_off(key: str) -> dict:
 
 def _return(key: str, record: dict) -> None:
 	_save({k: v for k, v in removed().items() if k != key})
-	_set_installed(with_apps(frappe.get_installed_apps(), record["places"]))
+	_set_installed(with_apps(_installed(), record["places"]))
 	_show(record)
 	_sync_jobs()
 	for method in record["stopped"]:
@@ -228,14 +238,14 @@ def before_safe_migrate() -> None:
 	"""Removed modules go back on the list. Their record stays, so they stay blocked, and a failed migrate can be repeated."""
 	where = {app: before for record in removed().values() for app, before in record["places"].items()}
 	if where:
-		_set_installed(with_apps(frappe.get_installed_apps(), where))
+		_set_installed(with_apps(_installed(), where))
 
 
 def after_safe_migrate() -> None:
 	records = removed()
 	if not records:
 		return
-	installed = frappe.get_installed_apps()
+	installed = _installed()
 	on = [m.app for k, m in MODULES.items() if k not in records and m.full_build and m.app in installed]
 	off = {app for record in records.values() for app in record["places"]} - ({AGPL_ADAPTER} if on else set())
 	updated = {}
@@ -271,7 +281,11 @@ def check(key: str, state: str) -> dict:
 	if states()[key] != state:
 		frappe.throw(f"{MODULES[key].label} is {states()[key]}, not {state}")
 	if state == REMOVED:
-		left = [j for j in frappe.get_all("Scheduled Job Type", pluck="method") if (j or "").split(".")[0] == MODULES[key].app]
+		left = [
+			j
+			for j in frappe.get_all("Scheduled Job Type", pluck="method")
+			if (j or "").split(".")[0] == MODULES[key].app
+		]
 		if left:
 			frappe.throw(f"{MODULES[key].label} still has scheduled jobs: {', '.join(left)}")
 	opened = 0
