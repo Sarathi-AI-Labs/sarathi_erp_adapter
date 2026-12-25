@@ -85,3 +85,7 @@ class TestPdfGuard(IntegrationTestCase):
 				pdf_guard.download_multi_pdf(cmd="x", doctype="Sales Invoice", name='["A"]'), "pdf"
 			)
 		original.assert_called_once_with(doctype="Sales Invoice", name='["A"]')
+
+	def test_printing_several_documents_from_a_list_may_be_a_get(self):
+		"""Frappe 16.68.0 allows only POST on its own function, but its list view still opens the PDF with a GET."""
+		self.assertIn("GET", frappe.allowed_http_methods_for_whitelisted_func[pdf_guard.download_multi_pdf])

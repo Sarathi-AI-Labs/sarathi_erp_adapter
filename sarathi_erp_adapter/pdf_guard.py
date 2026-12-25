@@ -48,7 +48,7 @@ def download_pdf(**kwargs):
 	return run_serialised(lambda: print_format.download_pdf(**kwargs), chromium)
 
 
-@frappe.whitelist()
+@frappe.whitelist()  # GET too: Frappe's list view opens it with one, though 16.68.0 allows only POST on its own function
 def download_multi_pdf(**kwargs):
 	from frappe.utils import print_format
 
