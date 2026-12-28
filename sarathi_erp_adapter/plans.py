@@ -41,9 +41,10 @@ PLANS: dict[str, Plan] = {
 }
 
 # HR and payroll is installed only for tenants who buy it (hrms), on the base image. Sales CRM (`crm`) and Customer Support
-# (`helpdesk`) are AGPL apps that exist on the suite image only (story P5-10 approved them, P5-14 adds them here): a tenant that
+# (`helpdesk`) are AGPL apps that exist on the suite image only (story P5-10 approved them, P5-14 adds them here), and so is Team Chat
+# (`raven`, v3.3.0's modules): a tenant that
 # buys one lives on a suite server, and `sarathi_agpl_adapter` is installed with them. Their modules are the ones in the apps' own
-# modules.txt (CRM v16.10.0: FCRM, Lead Syncing, Domain Enrichment; Helpdesk v16.3.0: Helpdesk). Raven and Telephony only on request.
+# modules.txt (CRM v16.10.0: FCRM, Lead Syncing, Domain Enrichment; Helpdesk v16.3.0: Helpdesk).
 ADDONS: dict[str, Addon] = {
 	# HRMS v16 has no workspace in the "HR" module: its workspaces sit in these modules (issue 160). A test compares the list with the
 	# installed HRMS, so a release that adds a module fails it.
@@ -66,12 +67,25 @@ ADDONS: dict[str, Addon] = {
 	),
 	"crm": Addon("crm", "Sales CRM", "crm", ("FCRM", "Lead Syncing", "Domain Enrichment")),
 	"helpdesk": Addon("helpdesk", "Customer Support", "helpdesk", ("Helpdesk",)),
+	"raven": Addon(
+		"raven",
+		"Team Chat",
+		"raven",
+		(
+			"Raven",
+			"Raven Messaging",
+			"Raven Channel Management",
+			"Raven Bot",
+			"Raven Integrations",
+			"Raven AI",
+		),
+	),
 }
 
 # The add-ons that need a suite server, and every app that exists on the suite image only.
-SUITE_ADDONS = ("crm", "helpdesk")
+SUITE_ADDONS = ("crm", "helpdesk", "raven")
 AGPL_ADAPTER = "sarathi_agpl_adapter"
-SUITE_ONLY_APPS = ("crm", "helpdesk", AGPL_ADAPTER)
+SUITE_ONLY_APPS = ("crm", "helpdesk", "raven", AGPL_ADAPTER)
 
 
 def needs_suite(addons: list[str] | tuple[str, ...]) -> bool:

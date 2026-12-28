@@ -25,7 +25,12 @@ WAITING, ASKED, RUNNING, DONE, FAILED, CANCELLED = (
 )
 OPEN = (WAITING, ASKED, RUNNING)
 WARN_MINUTES = 5
-ADDRESSES = {"crm": ("crm", "crm-form"), "helpdesk": ("helpdesk",), "hr_payroll": ("hrms", "hr")}
+ADDRESSES = {
+	"crm": ("crm", "crm-form"),
+	"helpdesk": ("helpdesk",),
+	"hr_payroll": ("hrms", "hr"),
+	"raven": ("raven",),
+}
 
 
 def _allowed() -> None:
