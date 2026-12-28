@@ -35,6 +35,7 @@ MODULES = {
 	"crm": Module("Sales CRM", "crm", True),
 	"helpdesk": Module("Customer Support", "helpdesk", True),
 	"telephony": Module("Calling", "telephony", True, ("helpdesk",)),
+	"raven": Module("Team Chat", "raven", True),
 }
 
 

@@ -17,6 +17,7 @@ STATES = {
 	"crm": ms.NEVER,
 	"helpdesk": ms.ON,
 	"telephony": ms.ON,
+	"raven": ms.NEVER,
 }
 
 

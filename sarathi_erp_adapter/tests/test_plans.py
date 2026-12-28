@@ -60,15 +60,16 @@ class TestPlanDefinitions(IntegrationTestCase):
 			if key not in plans.SUITE_ADDONS:
 				self.assertNotIn(addon.app, agpl)
 
-	def test_crm_and_helpdesk_are_the_suite_add_ons_and_nothing_else_is(self):
-		"""Story P5-14 (architecture section 4.4, decision P5-10): CRM and Helpdesk are add-ons that need a suite server."""
+	def test_the_agpl_add_ons_are_the_suite_add_ons_and_nothing_else_is(self):
+		"""Story P5-14 (architecture section 4.4, decision P5-10): CRM, Helpdesk and Team Chat are add-ons that need a suite server."""
 		from sarathi_erp_adapter import plans
 
-		self.assertEqual(plans.SUITE_ADDONS, ("crm", "helpdesk"))
+		self.assertEqual(plans.SUITE_ADDONS, ("crm", "helpdesk", "raven"))
 		self.assertEqual(plans.ADDONS["crm"].app, "crm")
 		self.assertEqual(plans.ADDONS["helpdesk"].app, "helpdesk")
+		self.assertEqual(plans.ADDONS["raven"].app, "raven")
 		self.assertEqual(plans.ADDONS["hr_payroll"].app, "hrms")
-		self.assertEqual(plans.SUITE_ONLY_APPS, ("crm", "helpdesk", "sarathi_agpl_adapter"))
+		self.assertEqual(plans.SUITE_ONLY_APPS, ("crm", "helpdesk", "raven", "sarathi_agpl_adapter"))
 
 	def test_a_suite_add_on_also_installs_the_agpl_adapter_after_its_apps(self):
 		from sarathi_erp_adapter import plans
@@ -88,6 +89,7 @@ class TestPlanDefinitions(IntegrationTestCase):
 		self.assertFalse(plans.needs_suite(["hr_payroll"]))
 		self.assertTrue(plans.needs_suite(["hr_payroll", "crm"]))
 		self.assertTrue(plans.needs_suite(["helpdesk"]))
+		self.assertTrue(plans.needs_suite(["raven"]))
 
 	def test_the_suite_add_ons_hide_the_modules_of_their_apps(self):
 		"""FCRM, Lead Syncing and Domain Enrichment are CRM v16.10.0's modules (crm/modules.txt); Helpdesk has one, Helpdesk."""
@@ -258,6 +260,10 @@ class TestSuiteAddonVisibility(IntegrationTestCase):
 		self.assertTrue({"FCRM", "Lead Syncing", "Domain Enrichment"} <= calls[0])
 		self.assertIn("Helpdesk", calls[1])
 		self.assertNotIn("FCRM", calls[1])
+
+	def test_team_chat_is_hidden_until_it_is_bought(self):
+		self.assertTrue({"Raven", "Raven Messaging", "Raven AI"} <= self.hidden_for(["crm"])[1])
+		self.assertTrue({"Raven", "Raven Messaging", "Raven AI"} <= self.hidden_for(["raven"])[0])
 
 	def test_removing_the_add_on_hides_it_again_and_uninstalls_nothing(self):
 		with mock.patch("frappe.installer.remove_app", create=True) as remove:

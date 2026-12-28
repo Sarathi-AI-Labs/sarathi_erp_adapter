@@ -24,6 +24,7 @@ class TestWhichApps(unittest.TestCase):
 				"crm": "Removed",
 				"helpdesk": "Never added",
 				"telephony": "Never added",
+				"raven": "Never added",
 			},
 		)
 
@@ -32,6 +33,10 @@ class TestWhichApps(unittest.TestCase):
 		self.assertEqual(ms.apps_to_take_off("crm", both), ["crm"])
 		self.assertEqual(ms.apps_to_take_off("crm", [*BASE, "crm", AGPL]), [AGPL, "crm"])
 		self.assertEqual(ms.apps_to_take_off("hr_payroll", [*both, "hrms"]), ["hrms"])
+
+	def test_team_chat_goes_alone_and_keeps_the_adapter_for_the_others(self):
+		self.assertEqual(ms.apps_to_take_off("raven", [*BASE, "crm", "raven", AGPL]), ["raven"])
+		self.assertEqual(ms.apps_to_take_off("raven", [*BASE, "raven", AGPL]), [AGPL, "raven"])
 
 	def test_helpdesk_keeps_calling_on(self):
 		"""Calling is a module of its own: removing Helpdesk does not remove it."""
@@ -46,7 +51,7 @@ class TestWhichApps(unittest.TestCase):
 
 	def test_an_unknown_module_is_refused(self):
 		with self.assertRaisesRegex(ValueError, "unknown module"):
-			ms.apps_to_take_off("raven", BASE)
+			ms.apps_to_take_off("made_up", BASE)
 
 	def test_apps_return_to_their_old_place_in_the_hook_order(self):
 		full = ["frappe", "erpnext", "hrms", "india_compliance", "whatsapp", "sarathi_erp_adapter"]
