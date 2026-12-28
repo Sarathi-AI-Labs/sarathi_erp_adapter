@@ -83,3 +83,29 @@ class TestBranding(IntegrationTestCase):
 		branding.apply()
 		self.assertEqual(frappe.db.get_single_value("System Settings", "app_name"), "Sarathi AI ERP")
 		self.assertFalse(frappe.db.get_single_value("System Settings", "language"))
+
+	def test_the_desk_and_emails_load_the_brand_colours_after_frappes_own_styles(self):
+		for hook in ("app_include_css", "email_css"):
+			styles = frappe.get_hooks(hook)
+			ours = [path for path in styles if path.startswith(f"/assets/{APP}/")]
+			self.assertEqual(len(ours), 1, (hook, styles))
+			self.assertGreater(
+				styles.index(ours[0]), max(i for i, s in enumerate(styles) if s not in ours), hook
+			)
+			self.assertTrue((PUBLIC / ours[0].split(f"/assets/{APP}/", 1)[1]).is_file(), hook)
+
+	def test_website_pages_get_the_brand_colours_unless_the_customer_has_their_own_theme(self):
+		from sarathi_erp_adapter import branding
+
+		for theme in (None, frappe._dict(), frappe._dict(name="Standard")):
+			context = frappe._dict(theme=theme, web_include_css=["other.css"])
+			self.assertEqual(branding.website_css(context), {"web_include_css": ["other.css", branding.CSS]})
+			self.assertEqual(context.web_include_css, ["other.css"], "the shared hooks list must not change")
+		own = frappe._dict(theme=frappe._dict(name="Customer Theme"), web_include_css=["other.css"])
+		self.assertEqual(branding.website_css(own), {})
+
+	def test_an_email_button_is_brand_orange(self):
+		from frappe.email.email_body import get_formatted_html
+
+		html = get_formatted_html("Hello", '<a class="btn btn-primary" href="#">Open</a>')
+		self.assertRegex(html.lower(), r'<a class="btn btn-primary"[^>]*background-color: ?#f87103')

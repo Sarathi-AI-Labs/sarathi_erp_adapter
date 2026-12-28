@@ -17,6 +17,7 @@ COMPANY = "Sarathi AI Labs"
 IMAGES = f"/assets/{APP}/images"
 LOGO = f"{IMAGES}/sarathi-erp-logo.svg"
 FAVICON = f"{IMAGES}/sarathi-erp-favicon.svg"
+CSS = f"/assets/{APP}/css/sarathi_brand.css"
 SPLASH = f"{IMAGES}/sarathi-erp-splash.svg"
 NON_AFFILIATION = (
 	"ERPNext and Frappe are trademarks of Frappe Technologies Pvt. Ltd.; "
@@ -41,3 +42,12 @@ WANTED = {
 
 def apply() -> None:
 	singles.apply(WANTED)
+
+
+def website_css(context) -> dict:
+	"""`update_website_context` hook: the brand colours on website pages, login included. A customer who chose their own Website
+	Theme keeps its colours."""
+	theme = context.get("theme") or {}
+	if theme.get("name") not in (None, "Standard"):
+		return {}
+	return {"web_include_css": [*(context.get("web_include_css") or []), CSS]}

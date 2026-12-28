@@ -23,7 +23,14 @@ app_license = "gpl-3.0"
 # ----------------------
 # The name, favicon, splash and footer are settings documents, set by `branding.apply()` from `install.setup()`.
 app_logo_url = "/assets/sarathi_erp_adapter/images/sarathi-erp-logo.svg"
-app_include_js = ["/assets/sarathi_erp_adapter/js/about.js", "/assets/sarathi_erp_adapter/js/switched_off.js"]
+app_include_js = [
+	"/assets/sarathi_erp_adapter/js/about.js",
+	"/assets/sarathi_erp_adapter/js/switched_off.js",
+	"/assets/sarathi_erp_adapter/js/brand.js",
+]
+# Brand colours: the desk and emails here, website pages through `branding.website_css` (a customer's own theme wins).
+app_include_css = "/assets/sarathi_erp_adapter/css/sarathi_brand.css"
+email_css = "/assets/sarathi_erp_adapter/css/sarathi_email.css"
 
 # Source code and Open-source notices links (P1-12): the About dialog reads them from the boot, the website footer from
 # the page context. The running release comes from the image (SARATHI_RELEASE), never from the database.
@@ -31,7 +38,10 @@ boot_session = [
 	"sarathi_erp_adapter.notices.boot_session",
 	"sarathi_erp_adapter.modules_state.hide_from_boot",
 ]
-update_website_context = "sarathi_erp_adapter.notices.update_website_context"
+update_website_context = [
+	"sarathi_erp_adapter.notices.update_website_context",
+	"sarathi_erp_adapter.branding.website_css",
+]
 
 # Install and migrate
 # -------------------
