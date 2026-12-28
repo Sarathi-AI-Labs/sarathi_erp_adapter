@@ -150,7 +150,7 @@ def due() -> dict | None:
 
 def warn_people(run_at) -> None:
 	text = _(
-		"From {0} nobody can save anything in Sarathi ERP for a few minutes. Please save your work before."
+		"From {0} nobody can save anything in Sarathi Business Cloud for a few minutes. Please save your work before."
 	)
 	frappe.publish_realtime("msgprint", text.format(run_at.strftime("%H:%M")), room="all")
 

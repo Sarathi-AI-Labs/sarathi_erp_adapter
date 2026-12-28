@@ -229,7 +229,7 @@ def offered(version: str, notes: list, urgent: bool, offline_minutes: int, insta
 	)
 	doc.run_at = _latest(doc)
 	doc.insert(ignore_permissions=True)
-	_tell(doc, _("Sarathi ERP {0} is ready").format(version), _offer_text(doc))
+	_tell(doc, _("Sarathi Business Cloud {0} is ready").format(version), _offer_text(doc))
 
 
 def nothing_offered(installed: str) -> None:
@@ -254,7 +254,7 @@ def due() -> dict | None:
 		and remind_today(doc.offered_on, getdate(doc.last_day), bool(doc.urgent), today)
 	):
 		doc.db_set("reminded_on", today)
-		_tell(doc, _("Reminder: Sarathi ERP {0} is ready").format(doc.version), _offer_text(doc))
+		_tell(doc, _("Reminder: Sarathi Business Cloud {0} is ready").format(doc.version), _offer_text(doc))
 	if now < doc.run_at:
 		if not doc.warned and now >= doc.run_at - dt.timedelta(minutes=my_modules.WARN_MINUTES):
 			my_modules.warn_people(doc.run_at)
@@ -280,11 +280,11 @@ def finished(name: str, ok: bool, message: str = "", seconds: int = 0) -> None:
 	)
 	if ok:
 		frappe.db.set_default(VERSION, name)
-		_tell(doc, _("Sarathi ERP {0} is installed").format(name), _("You can work again."))
+		_tell(doc, _("Sarathi Business Cloud {0} is installed").format(name), _("You can work again."))
 	else:
 		_tell(
 			doc,
-			_("Sarathi ERP {0} could not be installed").format(name),
+			_("Sarathi Business Cloud {0} could not be installed").format(name),
 			_(
 				"The version you had is open again and everything is as it was before. This version is not tried again by itself."
 			),
@@ -295,7 +295,9 @@ def _offer_text(doc) -> str:
 	notes = "".join(f"<li>{frappe.utils.escape_html(n)}</li>" for n in json.loads(doc.notes))
 	parts = [
 		f"<ul>{notes}</ul>",
-		_("About {0} minutes without Sarathi ERP; a backup is made first.").format(doc.offline_minutes),
+		_("About {0} minutes without Sarathi Business Cloud; a backup is made first.").format(
+			doc.offline_minutes
+		),
 		_("It is a security or tax fix.") if doc.urgent else "",
 		_("If you choose no time, it is installed on {0} at {1}.").format(
 			format_date(doc.run_at.date(), "dd-mm-yyyy"), doc.run_at.strftime("%H:%M")

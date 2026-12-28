@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Branding tests (story P1-07, architecture section 8.4): Sarathi AI ERP name, logo, favicon, splash, footer and the
+"""Branding tests (story P1-07, architecture section 8.4): Sarathi Business Cloud name, logo, favicon, splash, footer and the
 non-affiliation sentence, set by idempotent code. Run: bench --site <site> run-tests --app sarathi_erp_adapter"""
 
 import re
@@ -27,9 +27,20 @@ class TestBranding(IntegrationTestCase):
 
 		branding.apply()
 
-	def test_the_product_is_called_sarathi_erp(self):
-		self.assertEqual(website("app_name"), "Sarathi AI ERP")
-		self.assertEqual(frappe.db.get_single_value("System Settings", "app_name"), "Sarathi AI ERP")
+	def test_the_product_is_called_sarathi_business_cloud(self):
+		self.assertEqual(website("app_name"), "Sarathi Business Cloud")
+		self.assertEqual(frappe.db.get_single_value("System Settings", "app_name"), "Sarathi Business Cloud")
+
+	def test_no_screen_message_or_picture_shows_an_earlier_name(self):
+		"""The module "Sarathi ERP Adapter" is an identifier that customer data depends on; it is not the product's name."""
+		found = []
+		for path in PUBLIC.parent.rglob("*"):
+			if path.suffix not in (".py", ".js", ".css", ".svg", ".html") or "tests" in path.parts:
+				continue
+			for number, line in enumerate(path.read_text().splitlines(), 1):
+				if re.search(r"Sarathi (AI )?ERP(?! adapter)", line, re.I):
+					found.append(f"{path.name}:{number}")
+		self.assertEqual(found, [])
 
 	def test_logo_favicon_and_splash_are_sarathi_files_that_exist(self):
 		for field in ("app_logo", "favicon", "splash_image"):
@@ -73,7 +84,7 @@ class TestBranding(IntegrationTestCase):
 
 		frappe.db.set_single_value(WEBSITE, "app_name", "Something Else")
 		install.after_migrate()
-		self.assertEqual(website("app_name"), "Sarathi AI ERP")
+		self.assertEqual(website("app_name"), "Sarathi Business Cloud")
 
 	def test_branding_can_be_applied_before_the_setup_wizard_has_filled_in_the_mandatory_settings(self):
 		"""`bench new-site --install-app` runs after_install on a site whose System Settings has no language or time zone yet."""
@@ -81,7 +92,7 @@ class TestBranding(IntegrationTestCase):
 
 		frappe.db.set_single_value("System Settings", {"language": "", "time_zone": "", "app_name": "Frappe"})
 		branding.apply()
-		self.assertEqual(frappe.db.get_single_value("System Settings", "app_name"), "Sarathi AI ERP")
+		self.assertEqual(frappe.db.get_single_value("System Settings", "app_name"), "Sarathi Business Cloud")
 		self.assertFalse(frappe.db.get_single_value("System Settings", "language"))
 
 	def test_the_desk_and_emails_load_the_brand_colours_after_frappes_own_styles(self):

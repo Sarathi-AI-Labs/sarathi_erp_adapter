@@ -31,16 +31,17 @@ frappe.pages["sarathi-updates"].on_page_load = function (wrapper) {
 			$("<p>")
 				.text(
 					data.installed
-						? __("Sarathi ERP {0} is installed. There is no newer version.", [
-								data.installed,
-						  ])
+						? __(
+								"Sarathi Business Cloud {0} is installed. There is no newer version.",
+								[data.installed]
+						  )
 						: __("There is no newer version.")
 				)
 				.appendTo($offer);
 			return;
 		}
 		$("<h4>")
-			.text(__("Sarathi ERP {0} is ready", [o.version]))
+			.text(__("Sarathi Business Cloud {0} is ready", [o.version]))
 			.appendTo($offer);
 		if (o.status === "Running") {
 			$('<div class="alert alert-info">')
@@ -59,9 +60,10 @@ frappe.pages["sarathi-updates"].on_page_load = function (wrapper) {
 		o.notes.forEach((n) => $("<li>").text(n).appendTo($list));
 		$("<p>")
 			.text(
-				__("Nobody can use Sarathi ERP for about {0} minutes. A backup is made first.", [
-					o.offline_minutes,
-				])
+				__(
+					"Nobody can use Sarathi Business Cloud for about {0} minutes. A backup is made first.",
+					[o.offline_minutes]
+				)
 			)
 			.appendTo($offer);
 		$('<p class="font-weight-bold">')
@@ -74,7 +76,7 @@ frappe.pages["sarathi-updates"].on_page_load = function (wrapper) {
 		const $buttons = $("<p>").appendTo($offer);
 		button(__("Update now"), true, () =>
 			frappe.confirm(
-				__("Update now? Nobody can use Sarathi ERP for about {0} minutes.", [
+				__("Update now? Nobody can use Sarathi Business Cloud for about {0} minutes.", [
 					o.offline_minutes,
 				]),
 				() => send("choose", { version: o.version })
@@ -183,7 +185,7 @@ frappe.pages["sarathi-updates"].on_page_load = function (wrapper) {
 					.html(
 						$('<div class="alert alert-info">').text(
 							__(
-								"Sarathi ERP cannot be reached during the update. This page comes back by itself."
+								"Sarathi Business Cloud cannot be reached during the update. This page comes back by itself."
 							)
 						)
 					);
