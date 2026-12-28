@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Sarathi AI ERP branding (story P1-07, architecture section 8.4).
+"""Sarathi Business Cloud branding (story P1-07, architecture section 8.4).
 
-The product is called Sarathi AI ERP. Frappe's trademark policy allows truthful statements such as "built on ERPNext" but not
+The product is called Sarathi Business Cloud. Frappe's trademark policy allows truthful statements such as "built on ERPNext" but not
 their marks in our product name, logo or domains, and nothing may suggest sponsorship or affiliation. `apply()` sets the
 name, logo, favicon, splash and footer through the standard settings documents, and only saves a document when a value
 differs, so running it again changes nothing.
@@ -12,13 +12,13 @@ import frappe
 from sarathi_erp_adapter import singles
 
 APP = "sarathi_erp_adapter"
-PRODUCT = "Sarathi AI ERP"
+PRODUCT = "Sarathi Business Cloud"
 COMPANY = "Sarathi AI Labs"
 IMAGES = f"/assets/{APP}/images"
-LOGO = f"{IMAGES}/sarathi-erp-logo.svg"
-FAVICON = f"{IMAGES}/sarathi-erp-favicon.svg"
+LOGO = f"{IMAGES}/sarathi-business-cloud-logo.svg"
+FAVICON = f"{IMAGES}/sarathi-business-cloud-favicon.svg"
 CSS = f"/assets/{APP}/css/sarathi_brand.css"
-SPLASH = f"{IMAGES}/sarathi-erp-splash.svg"
+SPLASH = f"{IMAGES}/sarathi-business-cloud-splash.svg"
 NON_AFFILIATION = (
 	"ERPNext and Frappe are trademarks of Frappe Technologies Pvt. Ltd.; "
 	"Sarathi AI Labs is not affiliated with or endorsed by Frappe."

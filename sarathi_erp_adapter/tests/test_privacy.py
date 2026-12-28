@@ -125,6 +125,6 @@ class TestPrivacyLinks(IntegrationTestCase):
 		from sarathi_erp_adapter import notices
 
 		set_settings(url="https://example.test/privacy")
-		out = notices.update_website_context({"footer_powered": "Sarathi AI ERP"})
+		out = notices.update_website_context({"footer_powered": "Sarathi Business Cloud"})
 		self.assertIn("Privacy notice", out["footer_powered"])
-		self.assertTrue(out["footer_powered"].startswith("Sarathi AI ERP"))
+		self.assertTrue(out["footer_powered"].startswith("Sarathi Business Cloud"))

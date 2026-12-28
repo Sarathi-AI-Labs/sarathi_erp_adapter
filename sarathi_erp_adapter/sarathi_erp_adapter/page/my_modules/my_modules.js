@@ -47,7 +47,7 @@ frappe.pages["my-modules"].on_page_load = function (wrapper) {
 						  )
 						: "",
 					__(
-						"During the change nobody can save anything in Sarathi ERP, and for some seconds it cannot be reached: {0}. A backup is made first.",
+						"During the change nobody can save anything in Sarathi Business Cloud, and for some seconds it cannot be reached: {0}. A backup is made first.",
 						[minutes(m.seconds)]
 					),
 			  ].filter(Boolean);
@@ -222,7 +222,7 @@ frappe.pages["my-modules"].on_page_load = function (wrapper) {
 					.find(".my-modules-status")
 					.html(
 						`<div class="alert alert-info">${__(
-							"Sarathi ERP cannot be reached for some seconds during the change. This page comes back by itself."
+							"Sarathi Business Cloud cannot be reached for some seconds during the change. This page comes back by itself."
 						)}</div>`
 					);
 				timer = setTimeout(load, 5000);

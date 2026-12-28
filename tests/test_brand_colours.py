@@ -63,10 +63,10 @@ def test_only_brand_colours_are_used(path):
 	assert used <= PALETTE, f"{path.name}: not in the brand palette: {sorted(used - PALETTE)}"
 
 
-@pytest.mark.parametrize("name", ["sarathi-erp-logo.svg", "sarathi-erp-splash.svg"])
-def test_erp_in_the_logo_is_orange_and_the_rest_is_navy(name):
+@pytest.mark.parametrize("name", ["sarathi-business-cloud-logo.svg", "sarathi-business-cloud-splash.svg"])
+def test_the_last_word_of_the_logo_is_orange_and_the_rest_is_navy(name):
 	svg = (IMAGES / name).read_text().lower()
-	assert f'<tspan fill="{ORANGE}">erp</tspan>' in svg
+	assert f'<tspan fill="{ORANGE}">cloud</tspan>' in svg
 	assert re.search(rf'<text[^>]*fill="{NAVY}"', svg)
 
 
