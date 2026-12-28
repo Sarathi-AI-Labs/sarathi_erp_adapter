@@ -31,9 +31,10 @@ frappe.pages["sarathi-updates"].on_page_load = function (wrapper) {
 			$("<p>")
 				.text(
 					data.installed
-						? __("Sarathi Business Cloud {0} is installed. There is no newer version.", [
-								data.installed,
-						  ])
+						? __(
+								"Sarathi Business Cloud {0} is installed. There is no newer version.",
+								[data.installed]
+						  )
 						: __("There is no newer version.")
 				)
 				.appendTo($offer);
@@ -59,9 +60,10 @@ frappe.pages["sarathi-updates"].on_page_load = function (wrapper) {
 		o.notes.forEach((n) => $("<li>").text(n).appendTo($list));
 		$("<p>")
 			.text(
-				__("Nobody can use Sarathi Business Cloud for about {0} minutes. A backup is made first.", [
-					o.offline_minutes,
-				])
+				__(
+					"Nobody can use Sarathi Business Cloud for about {0} minutes. A backup is made first.",
+					[o.offline_minutes]
+				)
 			)
 			.appendTo($offer);
 		$('<p class="font-weight-bold">')
