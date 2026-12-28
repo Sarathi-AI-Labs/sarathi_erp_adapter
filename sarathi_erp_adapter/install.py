@@ -12,6 +12,7 @@ def setup() -> None:
 		audit_trail,
 		branding,
 		custom_fields,
+		flow_off,
 		minors,
 		my_modules,
 		plans,
@@ -31,6 +32,7 @@ def setup() -> None:
 	audit_trail.apply()  # the books' audit trail is always on (P7-02)
 	minors.apply()  # guardian-consent fields on Employee (P7-07)
 	privacy.apply()  # privacy notice and grievance contact fields on Website Settings (P7-05)
+	flow_off.apply()  # Frappe's own hooks have just started it (P8-13)
 
 
 def after_install() -> None:
