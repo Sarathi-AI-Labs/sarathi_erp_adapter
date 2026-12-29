@@ -1,0 +1,13 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Sarathi Business Cloud brand colours for emails (hook email_css). Frappe copies these into each email's own style attributes, and
+ * mail programs do not know CSS variables, so the colours are written out. The rest is Frappe's email.bundle.css. */
+.btn.btn-primary,
+.email-btn.email-btn-primary {
+	color: #0b2231 !important;
+	background-color: #f87103;
+}
+
+.body-table .email-masthead a,
+.body-table .brand-name {
+	color: #0b2231;
+}

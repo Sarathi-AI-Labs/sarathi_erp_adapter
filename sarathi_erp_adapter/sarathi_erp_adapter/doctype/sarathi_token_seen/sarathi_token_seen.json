@@ -1,0 +1,36 @@
+{
+ "doctype": "DocType",
+ "name": "Sarathi Token Seen",
+ "module": "Sarathi ERP Adapter",
+ "autoname": "field:jti",
+ "naming_rule": "By fieldname",
+ "custom": 0,
+ "engine": "InnoDB",
+ "fields": [
+  {
+   "fieldname": "jti",
+   "label": "Token ID",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "unique": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "expires_at",
+   "label": "Expires At",
+   "fieldtype": "Datetime",
+   "reqd": 1,
+   "read_only": 1,
+   "search_index": 1
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "sort_field": "creation",
+ "sort_order": "DESC"
+}

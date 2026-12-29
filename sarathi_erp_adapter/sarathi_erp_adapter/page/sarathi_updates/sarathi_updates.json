@@ -1,0 +1,20 @@
+{
+ "doctype": "Page",
+ "name": "sarathi-updates",
+ "page_name": "sarathi-updates",
+ "title": "Updates",
+ "module": "Sarathi ERP Adapter",
+ "standard": "Yes",
+ "icon": "es-line-reload",
+ "roles": [
+  {
+   "role": "Sarathi Account Owner"
+  }
+ ],
+ "system_page": 0,
+ "modified": "2026-12-24 14:00:00.000000",
+ "creation": "2026-12-24 14:00:00.000000",
+ "owner": "Administrator",
+ "modified_by": "Administrator",
+ "idx": 0
+}

@@ -1,0 +1,132 @@
+{
+ "doctype": "DocType",
+ "name": "Sarathi Update",
+ "module": "Sarathi ERP Adapter",
+ "autoname": "field:version",
+ "naming_rule": "By fieldname",
+ "custom": 0,
+ "editable_grid": 0,
+ "engine": "InnoDB",
+ "track_changes": 0,
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "in_create": 1,
+ "fields": [
+  {
+   "fieldname": "version",
+   "label": "Version",
+   "fieldtype": "Data",
+   "read_only": 1,
+   "in_list_view": 1,
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "status",
+   "label": "Status",
+   "fieldtype": "Select",
+   "read_only": 1,
+   "in_list_view": 1,
+   "options": "Offered\nScheduled\nRunning\nInstalled\nFailed\nReplaced",
+   "reqd": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "urgent",
+   "label": "Security or Tax Fix",
+   "fieldtype": "Check",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "run_at",
+   "label": "Starts At",
+   "fieldtype": "Datetime",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "offered_on",
+   "label": "Offered On",
+   "fieldtype": "Date",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_day",
+   "label": "Installed at the Latest On",
+   "fieldtype": "Date",
+   "read_only": 1
+  },
+  {
+   "fieldname": "notes",
+   "label": "What Is New",
+   "fieldtype": "Text",
+   "read_only": 1
+  },
+  {
+   "fieldname": "offline_minutes",
+   "label": "Minutes Offline",
+   "fieldtype": "Int",
+   "read_only": 1
+  },
+  {
+   "fieldname": "chosen_by",
+   "label": "Chosen By",
+   "fieldtype": "Link",
+   "read_only": 1,
+   "options": "User"
+  },
+  {
+   "fieldname": "reminded_on",
+   "label": "Reminded On",
+   "fieldtype": "Date",
+   "read_only": 1
+  },
+  {
+   "fieldname": "warned",
+   "label": "Users Warned",
+   "fieldtype": "Check",
+   "read_only": 1
+  },
+  {
+   "fieldname": "message",
+   "label": "Message",
+   "fieldtype": "Small Text",
+   "read_only": 1
+  },
+  {
+   "fieldname": "seconds",
+   "label": "Seconds Taken",
+   "fieldtype": "Int",
+   "read_only": 1
+  }
+ ],
+ "permissions": [
+  {
+   "role": "Sarathi Account Owner",
+   "read": 1
+  }
+ ],
+ "modified": "2026-12-24 14:00:00.000000",
+ "creation": "2026-12-24 14:00:00.000000",
+ "owner": "Administrator",
+ "modified_by": "Administrator",
+ "idx": 0,
+ "istable": 0,
+ "issingle": 0,
+ "field_order": [
+  "version",
+  "status",
+  "urgent",
+  "run_at",
+  "offered_on",
+  "last_day",
+  "notes",
+  "offline_minutes",
+  "chosen_by",
+  "reminded_on",
+  "warned",
+  "message",
+  "seconds"
+ ]
+}

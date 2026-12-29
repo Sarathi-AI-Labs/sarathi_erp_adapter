@@ -1,0 +1,70 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Sarathi Business Cloud brand colours for the desk and our website pages (the owner's palette, 2026-12-28).
+ *
+ * Only Frappe's own theme tokens (frappe/public/css/espresso) are set here, so upstream stays unmodified and every screen
+ * follows. Colours that carry a meaning (red, green, amber and blue statuses) are left as they are. Text on orange is navy:
+ * white on #f87103 has a contrast of 2.9:1, navy 5.7:1 (4.5:1 is the readable minimum).
+ */
+
+/* Both themes */
+:root {
+	--btn-primary: #f87103;
+	--progress-bar-bg: #f87103;
+}
+
+.btn.btn-primary {
+	color: #0b2231;
+}
+
+@media (hover: hover) {
+	.btn.btn-primary:hover {
+		color: #0b2231;
+		background-color: #f8861f;
+	}
+}
+
+.es-button:not([data-theme="red"]) {
+	--bt-solid-bg: #f87103;
+	--bt-solid-bg-hover: #f8861f;
+	--bt-solid-bg-active: #f8861f;
+	--bt-solid-fg: #0b2231;
+}
+
+/* Light theme only: in the dark theme Frappe's grey scale runs the other way. */
+:root:not([data-theme="dark"]),
+[data-theme="light"] {
+	--gray-50: #f7fafc;
+	--gray-100: #f5f9fb;
+	--gray-200: #e3ebf0;
+	--gray-300: #dce6ec;
+	--gray-400: #b7c8d3;
+	--gray-500: #7b8d9a;
+	--gray-600: #4b6070;
+	--gray-700: #4b6070;
+	--gray-800: #233a4a;
+	--gray-900: #0b2231;
+	--gray-950: #0b2231;
+	--ink-gray-8: #233a4a;
+	--ink-blue-link: #046b7e;
+	--primary: #0b2231;
+	--sidebar-select-color: #e0f6fb;
+	--focus-default: 0 0 0 2px #0592ab;
+	--focus-outline-default: 2px solid #0592ab;
+}
+
+/* The logo's navy lettering needs a light plate on a dark page. */
+[data-theme="dark"] img[src*="/sarathi-erp-"] {
+	background-color: #ffffff;
+	border-radius: 6px;
+	padding: 4px;
+}
+
+/* The brand's thin orange-to-cyan bar at the bottom of the login pages */
+body[data-path="login"]::after,
+body[data-path="update-password"]::after {
+	content: "";
+	position: fixed;
+	inset: auto 0 0 0;
+	height: 6px;
+	background: linear-gradient(to right, #f87103, #07b6d5);
+}

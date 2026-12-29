@@ -1,0 +1,20 @@
+{
+ "doctype": "Page",
+ "name": "my-modules",
+ "page_name": "my-modules",
+ "title": "My Modules",
+ "module": "Sarathi ERP Adapter",
+ "standard": "Yes",
+ "icon": "es-line-apps",
+ "roles": [
+  {
+   "role": "Sarathi Account Owner"
+  }
+ ],
+ "system_page": 0,
+ "modified": "2026-12-24 14:00:00.000000",
+ "creation": "2026-12-24 14:00:00.000000",
+ "owner": "Administrator",
+ "modified_by": "Administrator",
+ "idx": 0
+}

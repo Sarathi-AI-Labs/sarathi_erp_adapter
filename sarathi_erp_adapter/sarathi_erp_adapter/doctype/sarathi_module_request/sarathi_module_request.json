@@ -1,0 +1,98 @@
+{
+ "doctype": "DocType",
+ "name": "Sarathi Module Request",
+ "module": "Sarathi ERP Adapter",
+ "autoname": "hash",
+ "naming_rule": "Random",
+ "custom": 0,
+ "editable_grid": 0,
+ "engine": "InnoDB",
+ "track_changes": 0,
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "in_create": 1,
+ "fields": [
+  {
+   "fieldname": "module",
+   "label": "Module",
+   "fieldtype": "Data",
+   "read_only": 1,
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "action",
+   "label": "Action",
+   "fieldtype": "Select",
+   "read_only": 1,
+   "options": "Remove\nAdd",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "status",
+   "label": "Status",
+   "fieldtype": "Select",
+   "read_only": 1,
+   "options": "Waiting\nAsked Sarathi\nRunning\nDone\nFailed\nCancelled",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "run_at",
+   "label": "Run At",
+   "fieldtype": "Datetime",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "requested_by",
+   "label": "Requested By",
+   "fieldtype": "Link",
+   "read_only": 1,
+   "options": "User"
+  },
+  {
+   "fieldname": "warned",
+   "label": "Users Warned",
+   "fieldtype": "Check",
+   "read_only": 1
+  },
+  {
+   "fieldname": "message",
+   "label": "Message",
+   "fieldtype": "Small Text",
+   "read_only": 1
+  },
+  {
+   "fieldname": "seconds",
+   "label": "Seconds Closed",
+   "fieldtype": "Int",
+   "read_only": 1
+  }
+ ],
+ "permissions": [
+  {
+   "role": "Sarathi Account Owner",
+   "read": 1
+  }
+ ],
+ "modified": "2026-12-24 14:00:00.000000",
+ "creation": "2026-12-24 14:00:00.000000",
+ "owner": "Administrator",
+ "modified_by": "Administrator",
+ "idx": 0,
+ "istable": 0,
+ "issingle": 0,
+ "field_order": [
+  "module",
+  "action",
+  "status",
+  "run_at",
+  "requested_by",
+  "warned",
+  "message",
+  "seconds"
+ ]
+}
