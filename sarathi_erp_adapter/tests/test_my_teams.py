@@ -135,6 +135,18 @@ class TestMyTeams(IntegrationTestCase):
 		self.assertNotIn("Administrator", [p["user"] for p in answer["people"]])
 		self.assertEqual([t["key"] for t in answer["teams"]], teams.available())
 
+	def test_a_new_person_without_any_access_can_get_a_first_team(self):
+		"""Frappe calls a login without roles a website user, as it does a customer's login to the portal."""
+		new, portal = person("p10.new@example.com"), person("p10.portal@example.com", "Customer")
+		listed = lambda: [p["user"] for p in call(PATH + "people", BOSS)["people"]]  # noqa: E731
+		self.assertIn(new, listed())
+		self.assertNotIn(portal, listed())
+		self.assertRaises(frappe.ValidationError, self.give, "stock", "View", portal)
+		self.give("stock", "View", new)
+		self.assertEqual(frappe.db.get_value("User", new, "user_type"), "System User")
+		self.give("stock", None, new)
+		self.assertIn(new, listed(), "still there after the last team is taken away")
+
 	def test_the_first_page_follows_the_teams_unless_the_person_chose_one(self):
 		page = lambda: frappe.db.get_value("User", ANNA, "default_workspace")  # noqa: E731
 		self.give("marketing", "View")

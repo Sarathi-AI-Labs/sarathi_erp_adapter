@@ -3,10 +3,12 @@
 bench --site <site> run-tests --app sarathi_erp_adapter --module sarathi_erp_adapter.tests.test_dashboard_access"""
 
 import json
+from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
 
+from sarathi_erp_adapter import dashboard_access
 from sarathi_erp_adapter.dashboard_lock import product_change
 
 GET = "frappe.desk.doctype.dashboard_chart.dashboard_chart.get"
@@ -229,3 +231,22 @@ class TestHeatmaps(DashboardCase):
 
 	def test_empty_filters_mean_the_charts_own(self):
 		self.assertEqual(self.days(STOCK, chart_name=self.saved, filters=""), 2)
+
+	def test_two_people_at_the_same_instant_both_get_their_figures(self):
+		"""Frappe notes when a chart was read, in a job that many requests can trip over (seen with 25 people at once)."""
+		from rq.exceptions import InvalidJobOperation
+
+		name = chart(
+			"P10 same instant",
+			document_type="Warehouse",
+			based_on="creation",
+			type="Bar",
+			chart_type="Count",
+			timeseries=1,
+			timespan="Last Year",
+			time_interval="Monthly",
+		)
+		with patch("frappe.utils.dashboard.frappe.enqueue", side_effect=InvalidJobOperation("status")):
+			answer = dashboard_access.chart_get(chart_name=name, refresh=1)
+		self.assertIn("datasets", answer)
+		self.assertFalse(frappe.flags.read_only)

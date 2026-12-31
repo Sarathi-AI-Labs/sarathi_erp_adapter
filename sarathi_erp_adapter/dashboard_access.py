@@ -12,6 +12,7 @@ import frappe
 from frappe import _
 from frappe.desk.doctype.dashboard_chart import dashboard_chart
 from frappe.query_builder.functions import Date, UnixTimestamp
+from rq.exceptions import InvalidJobOperation
 
 
 @frappe.whitelist()
@@ -30,18 +31,28 @@ def chart_get(
 	asked = _asked_for(chart_name, chart)
 	if asked.type == "Heatmap" and asked.chart_type != "Group By":
 		return heatmap(asked, filters, heatmap_year)
-	return dashboard_chart.get(
-		chart_name=chart_name,
-		chart=chart,
-		no_cache=no_cache,
-		filters=filters,
-		from_date=from_date,
-		to_date=to_date,
-		timespan=timespan,
-		time_interval=time_interval,
-		heatmap_year=heatmap_year,
-		refresh=refresh,
-	)
+	args = {
+		"chart_name": chart_name,
+		"chart": chart,
+		"no_cache": no_cache,
+		"filters": filters,
+		"from_date": from_date,
+		"to_date": to_date,
+		"timespan": timespan,
+		"time_interval": time_interval,
+		"heatmap_year": heatmap_year,
+		"refresh": refresh,
+	}
+	try:
+		return dashboard_chart.get(**args)
+	except InvalidJobOperation:
+		# Many people read the same chart at the same instant, and Frappe's job that notes the time tripped over another one. That
+		# one has noted it, so read the figures again without the note.
+		before, frappe.flags.read_only = frappe.flags.read_only, True
+		try:
+			return dashboard_chart.get(**args)
+		finally:
+			frappe.flags.read_only = before
 
 
 def _asked_for(chart_name, chart):

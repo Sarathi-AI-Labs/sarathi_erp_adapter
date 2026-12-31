@@ -223,6 +223,9 @@ class TestTeamDashboards(IntegrationTestCase):
 		self.grows("leave_open", user, 1, lambda: leave(1, 2, on=0, status="Open"))
 
 	def test_without_an_app_or_module_its_figures_and_page_go_and_come_back(self):
+		if "production" not in teams.available():
+			self.assertEqual(frappe.db.get_value("Workspace", "Sarathi Production", "is_hidden"), 1)
+			self.skipTest("this plan has no manufacturing")
 		name = pages.record_name("Production")
 		hidden = lambda: frappe.db.get_value("Workspace", name, "is_hidden")  # noqa: E731
 		with patch.object(teams, "available", return_value=["owner", "stock", "marketing"]):

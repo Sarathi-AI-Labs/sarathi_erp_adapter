@@ -30,8 +30,17 @@ def page_of(key: str) -> str | None:
 	return name if frappe.db.exists("Workspace", name) else None
 
 
+def _roles_of(user: str) -> list[str]:
+	return frappe.get_all("Has Role", {"parent": user, "parenttype": "User"}, pluck="role")
+
+
 def _services() -> set[str]:
 	return set(frappe.get_all("Has Role", {"role": SERVICE, "parenttype": "User"}, pluck="parent"))
+
+
+def _is_staff(user_type: str, roles) -> bool:
+	"""Someone with desk access, or a new login without any access yet. A customer's portal login has a role and is not staff."""
+	return user_type == "System User" or not roles
 
 
 def _member(user: str):
@@ -45,7 +54,7 @@ def _member(user: str):
 		or not row.enabled
 		or user in NOT_PEOPLE
 		or user in _services()
-		or not (known or row.user_type == "System User")
+		or not (known or _is_staff(row.user_type, _roles_of(user)))
 	):
 		frappe.throw(_("Choose an active person of your company."))
 	if known:
@@ -114,7 +123,7 @@ def people() -> dict:
 	shown = []
 	for user in users:
 		member = members.get(user.name)
-		if user.name in skip or not (member or user.user_type == "System User"):
+		if user.name in skip or not (member or _is_staff(user.user_type, roles.get(user.name))):
 			continue
 		given = set(json.loads(member.roles_given)) if member else set()
 		shown.append(

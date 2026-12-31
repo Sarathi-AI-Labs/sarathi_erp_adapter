@@ -8,7 +8,7 @@ frappe.pages["my-teams"].on_page_load = function (wrapper) {
 	});
 	const esc = frappe.utils.escape_html;
 	const method = "sarathi_erp_adapter.my_teams.";
-	const $body = $(`<div class="my-teams" style="padding: 8px 0">
+	const $body = $(`<div class="my-teams" style="padding: 8px 16px">
 		<p class="text-muted">${__(
 			"View: may only read the team's records. Work: may also create and change them. A change counts when the person opens the page again."
 		)}</p>
