@@ -32,6 +32,17 @@ app_include_js = [
 app_include_css = "/assets/sarathi_erp_adapter/css/sarathi_brand.css"
 email_css = "/assets/sarathi_erp_adapter/css/sarathi_email.css"
 
+# The Sarathi AI icon on the home page (P8-25). The name must be this app's: Frappe looks an app's page up by it.
+add_to_apps_screen = [
+	{
+		"name": "sarathi_erp_adapter",
+		"logo": "/assets/sarathi_erp_adapter/images/sarathi-ai.svg",
+		"title": "Sarathi AI",
+		"route": "/desk/sarathi-ai",
+		"has_permission": "sarathi_erp_adapter.sarathi_ai.has_app_permission",
+	}
+]
+
 # Source code and Open-source notices links (P1-12): the About dialog reads them from the boot, the website footer from
 # the page context. The running release comes from the image (SARATHI_RELEASE), never from the database.
 boot_session = [
