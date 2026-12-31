@@ -186,6 +186,12 @@ def drop_waiting_jobs(apps: list[str], queues, site: str) -> int:
 # -----------------------------
 
 
+def plan_made_of(key: str) -> str | None:
+	"""The name of the site's plan, when this module is part of the plan itself."""
+	plan = PLANS.get(frappe.conf.get("sarathi_plan"))
+	return plan.label if plan and key in plan.addons else None
+
+
 def take_off(key: str) -> dict:
 	from frappe.utils.background_jobs import get_queues
 
@@ -195,11 +201,8 @@ def take_off(key: str) -> dict:
 		return {"message": f"{MODULES[key].label} is already removed", "changed": False}
 	if state == NEVER:
 		return {"message": f"{MODULES[key].label} was never added", "changed": False}
-	plan = PLANS.get(frappe.conf.get("sarathi_plan"))
-	if plan and key in plan.addons:
-		raise ValueError(
-			f"{MODULES[key].label} cannot be removed: it is what the plan {plan.label} is made of"
-		)
+	if plan := plan_made_of(key):
+		raise ValueError(f"{MODULES[key].label} cannot be removed: it is what the plan {plan} is made of")
 	apps = apps_to_take_off(key, before)
 	record = {"places": places(before, apps), "stopped": _stopped_jobs(apps), **_hide(apps)}
 	try:
