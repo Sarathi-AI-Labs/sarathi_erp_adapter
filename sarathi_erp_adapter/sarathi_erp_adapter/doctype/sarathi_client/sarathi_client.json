@@ -1,0 +1,120 @@
+{
+ "doctype": "DocType",
+ "name": "Sarathi Client",
+ "module": "Sarathi ERP Adapter",
+ "custom": 0,
+ "editable_grid": 0,
+ "engine": "InnoDB",
+ "track_changes": 0,
+ "in_create": 1,
+ "allow_rename": 0,
+ "autoname": "field:address",
+ "naming_rule": "By fieldname",
+ "title_field": "customer",
+ "sort_field": "customer",
+ "sort_order": "ASC",
+ "field_order": [
+  "address",
+  "customer",
+  "status",
+  "plan",
+  "apps",
+  "abbr",
+  "owner_name",
+  "owner_email",
+  "last_backup",
+  "disk_used_mb",
+  "seen_at"
+ ],
+ "fields": [
+  {
+   "fieldname": "address",
+   "label": "Address",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "unique": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "customer",
+   "label": "Name",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "status",
+   "label": "Status",
+   "fieldtype": "Select",
+   "options": "Waiting\nCreating\nActive\nSuspended\nFailed\nCancelled",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "plan",
+   "label": "Plan",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "apps",
+   "label": "Apps",
+   "fieldtype": "Small Text",
+   "description": "Keys, separated by commas",
+   "read_only": 1
+  },
+  {
+   "fieldname": "abbr",
+   "label": "Company Short Name",
+   "fieldtype": "Data",
+   "read_only": 1
+  },
+  {
+   "fieldname": "owner_name",
+   "label": "Account Owner",
+   "fieldtype": "Data",
+   "read_only": 1
+  },
+  {
+   "fieldname": "owner_email",
+   "label": "Account Owner's Email",
+   "fieldtype": "Data",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_backup",
+   "label": "Last Backup",
+   "fieldtype": "Datetime",
+   "read_only": 1
+  },
+  {
+   "fieldname": "disk_used_mb",
+   "label": "Disk Used (MB)",
+   "fieldtype": "Int",
+   "read_only": 1
+  },
+  {
+   "fieldname": "seen_at",
+   "label": "Last Seen",
+   "fieldtype": "Datetime",
+   "read_only": 1
+  }
+ ],
+ "permissions": [
+  {
+   "role": "Sarathi Operator",
+   "read": 1
+  }
+ ],
+ "modified": "2027-01-01 10:00:00.000000",
+ "creation": "2027-01-01 10:00:00.000000",
+ "owner": "Administrator",
+ "modified_by": "Administrator",
+ "idx": 0,
+ "istable": 0,
+ "issingle": 0
+}

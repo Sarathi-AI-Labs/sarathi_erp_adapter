@@ -17,6 +17,10 @@ ROLES: dict[str, dict] = {
 		"desk_access": 1,
 		"disabled": 0,
 	},  # My Modules (P8-06): the customer's own decision maker
+	"Sarathi Operator": {
+		"desk_access": 1,
+		"disabled": 0,
+	},  # Sarathi's team on the admin site (P9-10); useless elsewhere
 }
 
 

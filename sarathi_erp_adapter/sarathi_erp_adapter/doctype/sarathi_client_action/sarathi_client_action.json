@@ -1,0 +1,117 @@
+{
+ "doctype": "DocType",
+ "name": "Sarathi Client Action",
+ "module": "Sarathi ERP Adapter",
+ "custom": 0,
+ "editable_grid": 0,
+ "engine": "InnoDB",
+ "track_changes": 0,
+ "in_create": 1,
+ "allow_rename": 0,
+ "autoname": "hash",
+ "naming_rule": "Random",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "field_order": [
+  "client",
+  "action",
+  "app",
+  "status",
+  "run_at",
+  "asked_by",
+  "decided_by",
+  "client_request",
+  "message",
+  "seconds"
+ ],
+ "fields": [
+  {
+   "fieldname": "client",
+   "label": "Client",
+   "fieldtype": "Link",
+   "options": "Sarathi Client",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "search_index": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "action",
+   "label": "Action",
+   "fieldtype": "Select",
+   "options": "create\napp-on\napp-off\nsuspend\nresume\nwelcome",
+   "reqd": 1,
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "app",
+   "label": "App",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "status",
+   "label": "Status",
+   "fieldtype": "Select",
+   "options": "Requested\nWaiting\nRunning\nDone\nFailed\nCancelled\nDeclined\nWithdrawn",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "search_index": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "run_at",
+   "label": "Run At",
+   "fieldtype": "Datetime",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "asked_by",
+   "label": "Asked By",
+   "fieldtype": "Data",
+   "read_only": 1
+  },
+  {
+   "fieldname": "decided_by",
+   "label": "Decided By",
+   "fieldtype": "Data",
+   "read_only": 1
+  },
+  {
+   "fieldname": "client_request",
+   "label": "Request on the Client's Site",
+   "fieldtype": "Data",
+   "read_only": 1
+  },
+  {
+   "fieldname": "message",
+   "label": "Message",
+   "fieldtype": "Small Text",
+   "read_only": 1
+  },
+  {
+   "fieldname": "seconds",
+   "label": "Seconds",
+   "fieldtype": "Int",
+   "read_only": 1
+  }
+ ],
+ "permissions": [
+  {
+   "role": "Sarathi Operator",
+   "read": 1
+  }
+ ],
+ "modified": "2027-01-01 10:00:00.000000",
+ "creation": "2027-01-01 10:00:00.000000",
+ "owner": "Administrator",
+ "modified_by": "Administrator",
+ "idx": 0,
+ "istable": 0,
+ "issingle": 0
+}
