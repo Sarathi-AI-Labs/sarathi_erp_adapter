@@ -11,7 +11,11 @@ from contextlib import contextmanager
 import frappe
 from frappe import _
 
+from sarathi_erp_adapter import teams
+
 LOCKED = ("Dashboard Chart", "Number Card", "Dashboard")
+PAGES = ("Workspace", "Custom Workspace")
+PREFIX = "Sarathi"
 # Set by Frappe itself. `in_import` is not here: a person's own data import sets it too.
 BY_FRAPPE = ("in_install", "in_migrate", "in_patch", "in_uninstall", "in_setup_wizard")
 OURS = "sarathi_product_change"
@@ -37,7 +41,18 @@ def refuse(doc, method=None, *args) -> None:
 	)
 
 
+def _team_page(doc) -> bool:
+	"""A page of ours, or what a site stores on top of it. Other pages stay the customer's own business."""
+	names = {doc.get("name"), doc.get("workspace"), doc.get("parent")}
+	return bool(names & {f"{PREFIX} {team.label}" for team in teams.TEAMS.values()})
+
+
+def refuse_page(doc, method=None, *args) -> None:
+	if _team_page(doc):
+		refuse(doc)
+
+
 def refuse_row(doc, method=None, *args) -> None:
 	"""The same for one row of such a record: Frappe can write a row without saving the record."""
-	if doc.get("parenttype") in LOCKED:
+	if doc.get("parenttype") in LOCKED or (doc.get("parenttype") in PAGES and _team_page(doc)):
 		refuse(doc)

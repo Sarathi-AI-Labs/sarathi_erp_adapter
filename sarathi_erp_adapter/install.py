@@ -20,6 +20,7 @@ def setup() -> None:
 		privacy,
 		roles,
 		service_user,
+		team_dashboards,
 		teams,
 	)
 
@@ -34,6 +35,7 @@ def setup() -> None:
 	audit_trail.apply()  # the books' audit trail is always on (P7-02)
 	minors.apply()  # guardian-consent fields on Employee (P7-07)
 	privacy.apply()  # privacy notice and grievance contact fields on Website Settings (P7-05)
+	team_dashboards.apply()  # the teams' pages (P10-05)
 	flow_off.apply()  # Frappe's own hooks have just started it (P8-13)
 
 

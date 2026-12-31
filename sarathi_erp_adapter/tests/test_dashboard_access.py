@@ -42,7 +42,7 @@ def chart(name: str, **values) -> str:
 		)
 
 
-def call(path: str, user: str, **args):
+def call(path: str, user: str, /, **args):
 	"""The way a request arrives: Frappe's own handler, so that the hooks apply."""
 	from frappe.handler import execute_cmd
 

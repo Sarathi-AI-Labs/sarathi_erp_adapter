@@ -78,7 +78,22 @@ doc_events = {
 		"before_rename": "sarathi_erp_adapter.dashboard_lock.refuse",
 		"on_trash": "sarathi_erp_adapter.dashboard_lock.refuse",
 	},
-	("Dashboard Chart Link", "Number Card Link", "Dashboard Chart Field", "Has Role"): {
+	("Workspace", "Custom Workspace"): {
+		"before_insert": "sarathi_erp_adapter.dashboard_lock.refuse_page",
+		"validate": "sarathi_erp_adapter.dashboard_lock.refuse_page",
+		"before_rename": "sarathi_erp_adapter.dashboard_lock.refuse_page",
+		"on_trash": "sarathi_erp_adapter.dashboard_lock.refuse_page",
+	},
+	(
+		"Dashboard Chart Link",
+		"Number Card Link",
+		"Dashboard Chart Field",
+		"Has Role",
+		"Workspace Number Card",
+		"Workspace Chart",
+		"Workspace Shortcut",
+		"Workspace Link",
+	): {
 		"before_insert": "sarathi_erp_adapter.dashboard_lock.refuse_row",
 		"validate": "sarathi_erp_adapter.dashboard_lock.refuse_row",
 		"on_trash": "sarathi_erp_adapter.dashboard_lock.refuse_row",
