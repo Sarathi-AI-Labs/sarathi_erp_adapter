@@ -8,10 +8,13 @@ ask for. Everybody else sees the apps they may use, and never hears of the other
 A request is only a record. The helper on the server collects it with `asked()` and brings Sarathi's answer with `answered()`.
 """
 
+from datetime import UTC, datetime
+from pathlib import Path
+
 import frappe
 from frappe import _
 from frappe.apps import get_apps
-from frappe.utils import now_datetime
+from frappe.utils import convert_utc_to_system_timezone, now_datetime
 
 from sarathi_erp_adapter import hr_only, modules_state, my_modules
 from sarathi_erp_adapter.my_modules import ASKED, DECLINED, DOCTYPE, DONE, ROLE
@@ -112,6 +115,24 @@ def asked() -> list[dict]:
 		}
 		for r in _requests()
 	]
+
+
+def facts() -> dict:
+	"""All that the admin screen shows of this client, in one call, because starting one takes the server seconds."""
+	folder = Path(frappe.get_site_path())
+	dumps = [f.stat().st_mtime for f in folder.glob("private/backups/*-database.sql.gz")]
+	newest = convert_utc_to_system_timezone(datetime.fromtimestamp(max(dumps), UTC)) if dumps else None
+	database = frappe.db.sql(
+		"select sum(data_length + index_length) from information_schema.tables where table_schema = database()"
+	)
+	files = sum(f.stat().st_size for f in folder.rglob("*") if f.is_file() and not f.is_symlink())
+	states = modules_state.states()
+	return {
+		"requests": asked(),
+		"apps": [key for key, state in states.items() if state == modules_state.ON],
+		"last_backup": newest and newest.strftime("%Y-%m-%d %H:%M:%S"),
+		"disk_used": files + int(database[0][0] or 0),
+	}
 
 
 def answered(name: str, ok: bool, message: str = "") -> None:

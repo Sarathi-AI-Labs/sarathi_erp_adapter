@@ -2,6 +2,7 @@
 """The apps page of a client on a hosting server (story P9-07): what is open, what is locked, and asking for an app."""
 
 import json
+from pathlib import Path
 from unittest.mock import patch
 
 import frappe
@@ -103,6 +104,19 @@ class TestTheAppsPage(Hosted):
 		(row,) = ca.asked()
 		self.assertEqual((row["key"], row["label"], row["by"]), ("crm", "Sales CRM", OWNER))
 		self.assertTrue(row["name"] and row["at"])
+
+	def test_the_admin_screen_gets_the_facts_in_one_call(self):
+		ca.ask("crm")
+		dump = Path(frappe.get_site_path("private", "backups", "20990101_000000-p912-database.sql.gz"))
+		dump.parent.mkdir(parents=True, exist_ok=True)
+		dump.write_bytes(b"x")
+		self.addCleanup(dump.unlink)
+		found = json.loads(json.dumps(ca.facts()))  # it goes to the server as text
+		self.assertEqual([r["key"] for r in found["requests"]], ["crm"])
+		self.assertEqual(found["apps"], ["hr_payroll", "helpdesk", "telephony"])
+		self.assertGreater(found["disk_used"], 1024**2)
+		age = frappe.utils.time_diff_in_seconds(frappe.utils.now(), found["last_backup"])
+		self.assertTrue(-5 < age < 60, age)  # in this site's own time
 
 	def test_an_answer_reaches_the_owner_once(self):
 		for ok, status, state in ((False, mm.DECLINED, "locked"), (True, mm.DONE, "open")):
