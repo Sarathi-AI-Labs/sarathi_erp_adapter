@@ -15,6 +15,7 @@ def setup() -> None:
 		flow_off,
 		minors,
 		my_modules,
+		my_teams,
 		plans,
 		print_settings,
 		privacy,
@@ -36,6 +37,7 @@ def setup() -> None:
 	minors.apply()  # guardian-consent fields on Employee (P7-07)
 	privacy.apply()  # privacy notice and grievance contact fields on Website Settings (P7-05)
 	team_dashboards.apply()  # the teams' pages (P10-05)
+	my_teams.apply()  # people's teams follow the apps of the site (P10-04)
 	flow_off.apply()  # Frappe's own hooks have just started it (P8-13)
 
 

@@ -225,10 +225,14 @@ class SwitchedOffPage(TemplatePage):
 
 
 def apply() -> None:
-	"""My Modules and Updates in the user menu, for the role only. Idempotent."""
+	"""My Modules, My Teams and Updates in the user menu, for the role only. Idempotent."""
 	nav = frappe.get_single("Navbar Settings")
 	before = len(nav.settings_dropdown)
-	for label, route in (("My Modules", "/desk/my-modules"), ("Updates", "/desk/sarathi-updates")):
+	for label, route in (
+		("My Modules", "/desk/my-modules"),
+		("My Teams", "/desk/my-teams"),
+		("Updates", "/desk/sarathi-updates"),
+	):
 		if any(row.route == route for row in nav.settings_dropdown):
 			continue
 		nav.append(

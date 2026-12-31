@@ -115,6 +115,10 @@ doc_events = {
 	},
 	# Employees under 18 need a recorded guardian consent (DPDP Act s.9; P7-07).
 	"Employee": {"validate": "sarathi_erp_adapter.minors.validate"},
+	"User": {
+		"on_trash": "sarathi_erp_adapter.my_teams.forget",
+		"after_rename": "sarathi_erp_adapter.my_teams.rename",
+	},
 	"Version": {"on_trash": "sarathi_erp_adapter.audit_trail.refuse_version_delete"},
 }
 
