@@ -12,6 +12,7 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, getdate, nowdate
 
 from sarathi_erp_adapter import command_modes, command_policy, command_rules, core_auth, demand, service_user
+from sarathi_erp_adapter.tests.on_plan import needs_books
 from sarathi_erp_adapter.tests.test_command_modes import settings
 from sarathi_erp_adapter.tests.test_core_auth import make_user, pair, purge_fixtures
 
@@ -132,6 +133,7 @@ class TestPurchaseOrderCommand(IntegrationTestCase):
 		self.assertFalse(frappe.has_permission("Purchase Order", "submit", user=self.service))
 		self.assertFalse(frappe.has_permission("Purchase Invoice", "read", user=self.service))
 
+	@needs_books
 	def test_a_proposal_becomes_a_draft_purchase_order_assigned_to_the_approver(self):
 		raw = cmd(supplier=SUPPLIER, warehouse=None)
 		out = self.run_command(raw)
@@ -147,6 +149,7 @@ class TestPurchaseOrderCommand(IntegrationTestCase):
 		)
 		self.assertEqual(frappe.session.user, "Administrator")  # the session is put back
 
+	@needs_books
 	def test_the_quantity_is_in_the_stock_unit_also_for_an_item_bought_in_boxes(self):
 		"""Core counts pieces. Without naming the unit ERPNext takes the item's purchase unit, and 120 pieces become 120 boxes (P8-25)."""
 		make_item(BOXED, SUPPLIER)
@@ -160,11 +163,13 @@ class TestPurchaseOrderCommand(IntegrationTestCase):
 		line = frappe.get_doc("Purchase Order", out["document_name"]).items[0]
 		self.assertEqual((line.uom, line.qty, line.stock_qty), ("Nos", 120, 120))
 
+	@needs_books
 	def test_a_draft_made_by_core_carries_its_command_marker(self):
 		raw = cmd(supplier=SUPPLIER)
 		po = frappe.get_doc("Purchase Order", self.run_command(raw)["document_name"])
 		self.assertEqual((int(po.sarathi_created_by_core), po.sarathi_command_id), (1, raw["command_id"]))
 
+	@needs_books
 	def test_a_command_refused_after_its_draft_was_inserted_leaves_no_draft_behind(self):
 		from sarathi_erp_adapter import command_api
 
@@ -185,6 +190,7 @@ class TestPurchaseOrderCommand(IntegrationTestCase):
 		self.assertEqual(count(), before)
 		self.assertEqual(frappe.db.get_value("Sarathi Command Log", raw["command_id"], "status"), "Rejected")
 
+	@needs_books
 	def test_without_a_named_supplier_the_items_default_supplier_is_used(self):
 		po = frappe.get_doc("Purchase Order", self.run_command(cmd())["document_name"])
 		self.assertEqual(po.supplier, SUPPLIER)
@@ -232,6 +238,7 @@ class TestPurchaseOrderCommand(IntegrationTestCase):
 			self.assertEqual(command_modes.approver("Purchase Manager"), self.boss)
 			self.assertEqual(command_modes.approver(), command_modes.approver(command_modes.APPROVER_ROLE))
 
+	@needs_books
 	def test_the_buyer_can_approve_the_draft_which_a_command_could_not(self):
 		po = frappe.get_doc("Purchase Order", self.run_command(cmd(supplier=SUPPLIER))["document_name"])
 		frappe.set_user(self.boss)

@@ -94,6 +94,8 @@ def request_change(module: str, action: str, run_at: str | None = None) -> dict:
 		modules_state.NEVER,
 	):
 		frappe.throw(_("{0} is already {1}.").format(label, _(states[module])))
+	if action == "Remove" and (plan := modules_state.plan_made_of(module)):
+		frappe.throw(_("{0} cannot be removed: it is what the plan {1} is made of.").format(label, plan))
 	if action == "Remove" and (blocker := _needed_by(module, states)):
 		frappe.throw(_("{0} needs {1}. Remove {0} first.").format(blocker, label))
 	when = get_datetime(run_at) if run_at else now_datetime()

@@ -16,6 +16,7 @@ from sarathi_erp_adapter import (
 	core_tokens,
 	service_user,
 )
+from sarathi_erp_adapter.tests.on_plan import needs_books
 from sarathi_erp_adapter.tests.test_core_auth import make_user, pair, purge_fixtures
 
 
@@ -193,6 +194,7 @@ class TestCommandModes(IntegrationTestCase):
 		frappe.db.rollback()
 		self.assertEqual(frappe.db.count("Work Order"), before)
 
+	@needs_books
 	def test_a_permitted_user_gets_a_draft_work_order_assigned_to_the_approver(self):
 		boss = make_user("p411.boss@example.com", ["Manufacturing Manager"])
 		maker = make_user("p411.maker@example.com", ["Manufacturing User"])
@@ -213,6 +215,7 @@ class TestCommandModes(IntegrationTestCase):
 			)
 		)
 
+	@needs_books
 	def test_without_an_approver_the_command_is_rejected_and_nothing_stays(self):
 		maker = make_user("p411.maker2@example.com", ["Manufacturing User"])
 		before = frappe.db.count("Work Order")

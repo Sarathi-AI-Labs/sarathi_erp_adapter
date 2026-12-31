@@ -39,7 +39,7 @@ class TestPlanDefinitions(IntegrationTestCase):
 		books = ("erpnext", "india_compliance", "whatsapp", "sarathi_erp_adapter")
 		self.assertEqual(plans.PLANS["lite"].apps, books)
 		self.assertEqual(plans.PLANS["manufacturing"].apps, books)
-		self.assertEqual(set(plans.PLANS), {"lite", "manufacturing"})
+		self.assertEqual(set(plans.PLANS), {"lite", "manufacturing", "hr"})  # hr: test_hr_only.py
 		self.assertIn("Manufacturing", plans.PLANS["lite"].hidden_modules)
 		self.assertEqual(plans.PLANS["manufacturing"].hidden_modules, ())
 
