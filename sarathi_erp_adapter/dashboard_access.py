@@ -1,0 +1,73 @@
+# SPDX-License-Identifier: GPL-3.0-only
+"""Dashboard access checks (P10-01).
+
+Dashboard charts follow the access of the person who looks at them. This replaces Frappe's chart method through
+`override_whitelisted_methods`: heatmaps are answered here, with the person's access, and every other chart by Frappe.
+"""
+
+from datetime import datetime
+from typing import Any
+
+import frappe
+from frappe.desk.doctype.dashboard_chart import dashboard_chart
+from frappe.query_builder.functions import Date, UnixTimestamp
+
+
+@frappe.whitelist()
+def chart_get(
+	chart_name: str | None = None,
+	chart: str | dict[str, Any] | None = None,
+	no_cache: bool | int | None = None,
+	filters: str | list | dict[str, Any] | None = None,
+	from_date: str | datetime | None = None,
+	to_date: str | datetime | None = None,
+	timespan: str | None = None,
+	time_interval: str | None = None,
+	heatmap_year: str | int | None = None,
+	refresh: bool | int | None = None,
+):
+	asked = (
+		frappe.get_doc("Dashboard Chart", chart_name)
+		if chart_name
+		else frappe._dict(frappe.parse_json(chart))
+	)
+	if asked.type == "Heatmap" and asked.chart_type != "Group By":
+		return heatmap(asked, filters, heatmap_year)
+	return dashboard_chart.get(
+		chart_name=chart_name,
+		chart=chart,
+		no_cache=no_cache,
+		filters=filters,
+		from_date=from_date,
+		to_date=to_date,
+		timespan=timespan,
+		time_interval=time_interval,
+		heatmap_year=heatmap_year,
+		refresh=refresh,
+	)
+
+
+def heatmap(chart, filters, year) -> dict:
+	"""One figure for each day of a year, as Frappe's `get_heatmap_chart_config` gives it."""
+	doctype, parent = chart.document_type, chart.parent_document_type or None
+	frappe.has_permission(doctype, "read", parent_doctype=parent, throw=True)
+
+	filters = frappe.parse_json(filters) or frappe.parse_json(chart.filters_json) or []
+	if isinstance(filters, dict):
+		filters = [[doctype, field, "=", value] for field, value in filters.items()]
+	year = frappe.utils.cint(year or chart.heatmap_year) or frappe.utils.getdate().year
+	filters = [
+		*filters,
+		[doctype, "docstatus", "<", 2],
+		[doctype, chart.based_on, ">", f"{year}-01-01"],
+		[doctype, chart.based_on, "<", f"{year + 1}-01-01"],
+	]
+	day = UnixTimestamp(Date(frappe.qb.DocType(doctype)[chart.based_on]))
+	query = frappe.qb.get_query(
+		doctype,
+		fields=[day, {dashboard_chart.get_aggregate_function(chart.chart_type): chart.value_based_on or "1"}],
+		filters=filters,
+		parent_doctype=parent,
+		ignore_permissions=False,
+	)
+	return {"labels": [], "dataPoints": dict(query.groupby(day).orderby(day).run(as_list=True))}

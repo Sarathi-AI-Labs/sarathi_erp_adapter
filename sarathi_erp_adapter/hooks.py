@@ -122,6 +122,7 @@ before_request = [
 
 # One Chromium PDF at a time per web process: Frappe's generator races between threads (issue 153, pdf_guard.py).
 override_whitelisted_methods = {
+	"frappe.desk.doctype.dashboard_chart.dashboard_chart.get": "sarathi_erp_adapter.dashboard_access.chart_get",
 	"frappe.utils.print_format.download_pdf": "sarathi_erp_adapter.pdf_guard.download_pdf",
 	"frappe.utils.print_format.download_multi_pdf": "sarathi_erp_adapter.pdf_guard.download_multi_pdf",
 }
