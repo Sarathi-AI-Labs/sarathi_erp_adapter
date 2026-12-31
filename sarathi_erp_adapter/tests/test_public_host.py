@@ -17,9 +17,12 @@ PUBLIC = "erp.acme.in"
 
 
 class TestPublicHost(UnitTestCase):
-	def request(self, host: str, host_name: str | None) -> str:
-		"""What Frappe takes the host of this request for, after the hook."""
-		request = Request(EnvironBuilder(path="/login", base_url=f"https://{host}").get_environ())
+	def request(self, host: str, host_name: str | None, came_by: str = "https") -> str:
+		"""What Frappe takes the host of this request for, after the hook. The last step inside the server is always plain http."""
+		headers = {"X-Forwarded-Proto": came_by}
+		request = Request(
+			EnvironBuilder(path="/login", base_url=f"http://{host}", headers=headers).get_environ()
+		)
 		conf = frappe._dict({**frappe.local.conf, "host_name": host_name})
 		before = getattr(frappe.local, "request", None)
 		self.addCleanup(setattr, frappe.local, "request", before)
@@ -33,6 +36,12 @@ class TestPublicHost(UnitTestCase):
 		self.assertEqual(
 			sanitize_redirect(f"https://{PUBLIC}/desk/user"), f"https://{PUBLIC}/desk/user"
 		)  # sign-in goes on to the page that was asked for
+
+	def test_a_visit_by_plain_http_stays_one(self):
+		self.request(frappe.local.site, f"https://{PUBLIC}", came_by="http")
+		self.assertEqual(
+			frappe.local.request.scheme, "http"
+		)  # or a login cookie would be marked for https only
 
 	def test_another_site_is_still_no_place_to_go_on_to(self):
 		self.request(frappe.local.site, f"https://{PUBLIC}")
