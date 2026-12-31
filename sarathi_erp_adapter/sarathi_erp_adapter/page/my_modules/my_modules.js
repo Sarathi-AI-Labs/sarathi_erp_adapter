@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // My Modules (story P8-06): the modules of this site, and asking for one to be removed or added. The server's helper does the work.
 frappe.pages["my-modules"].on_page_load = function (wrapper) {
+	if (frappe.boot.sarathi_hosted) return frappe.set_route("sarathi-apps"); // Sarathi does this there (P9-07)
 	const page = frappe.ui.make_app_page({
 		parent: wrapper,
 		title: __("My Modules"),

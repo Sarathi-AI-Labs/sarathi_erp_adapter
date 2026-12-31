@@ -97,6 +97,7 @@ def _next_quiet(after: dt.datetime) -> dt.datetime:
 
 
 def _allowed() -> None:
+	my_modules.not_on_a_shared_server()
 	if ROLE not in frappe.get_roles():
 		frappe.throw(_("Only a Sarathi Account Owner may decide about updates."), frappe.PermissionError)
 

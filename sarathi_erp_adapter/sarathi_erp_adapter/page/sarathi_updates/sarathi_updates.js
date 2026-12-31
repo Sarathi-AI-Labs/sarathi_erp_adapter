@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Updates (story P8-07): what is new, and when it is installed. The server's helper does the work.
 frappe.pages["sarathi-updates"].on_page_load = function (wrapper) {
+	if (frappe.boot.sarathi_hosted) return frappe.set_route("sarathi-apps"); // Sarathi does this there (P9-07)
 	const page = frappe.ui.make_app_page({
 		parent: wrapper,
 		title: __("Updates"),

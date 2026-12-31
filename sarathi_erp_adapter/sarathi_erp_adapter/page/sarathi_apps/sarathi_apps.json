@@ -1,0 +1,16 @@
+{
+ "doctype": "Page",
+ "name": "sarathi-apps",
+ "page_name": "sarathi-apps",
+ "title": "My Apps",
+ "module": "Sarathi ERP Adapter",
+ "standard": "Yes",
+ "icon": "es-line-apps",
+ "roles": [],
+ "system_page": 0,
+ "modified": "2027-01-01 12:00:00.000000",
+ "creation": "2027-01-01 12:00:00.000000",
+ "owner": "Administrator",
+ "modified_by": "Administrator",
+ "idx": 0
+}

@@ -49,6 +49,7 @@ boot_session = [
 	"sarathi_erp_adapter.notices.boot_session",
 	"sarathi_erp_adapter.modules_state.hide_from_boot",
 	"sarathi_erp_adapter.hr_only.hide_from_boot",
+	"sarathi_erp_adapter.client_apps.boot_session",
 ]
 update_website_context = [
 	"sarathi_erp_adapter.notices.update_website_context",

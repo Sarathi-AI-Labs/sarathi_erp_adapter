@@ -15,6 +15,7 @@ migrate. The commands that call this, with a backup, maintenance mode and a rest
 from dataclasses import dataclass
 
 import frappe
+from frappe.utils import cint
 
 from sarathi_erp_adapter import hr_only
 from sarathi_erp_adapter.plans import PLANS
@@ -88,6 +89,11 @@ def with_apps(installed: list[str], where: dict[str, list[str]]) -> list[str]:
 def _installed() -> list[str]:
 	"""A copy: Frappe hands out its cached list and changes that same list when an app is taken off."""
 	return list(frappe.get_installed_apps())
+
+
+def hosted() -> bool:
+	"""A client's site on a server of Sarathi with several clients (P9-07): Sarathi changes its apps and installs its updates."""
+	return bool(cint(frappe.conf.get("sarathi_hosted")))
 
 
 def removed() -> dict:
