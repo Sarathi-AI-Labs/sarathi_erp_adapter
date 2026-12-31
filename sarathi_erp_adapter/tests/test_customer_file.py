@@ -4,9 +4,12 @@ bench --site <site> run-tests --app sarathi_erp_adapter --module sarathi_erp_ada
 
 import copy
 import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 import frappe
+from frappe.custom.doctype.property_setter.property_setter import make_property_setter
 from frappe.tests import IntegrationTestCase
 
 from sarathi_erp_adapter import customer_file as cf
@@ -89,6 +92,7 @@ class TestCustomerFile(IntegrationTestCase):
 					frappe.db.delete(doctype, {"name": name})
 		for name in frappe.get_all("Custom Field", {"fieldname": ("like", "cust_%")}, pluck="name"):
 			frappe.db.delete("Custom Field", {"name": name})
+		frappe.db.delete("Property Setter", {"doc_type": "Customer", "field_name": "territory"})
 		frappe.db.delete("Singles", {"doctype": cf.DOCTYPE})
 		frappe.db.commit()
 		frappe.clear_cache()
@@ -154,6 +158,78 @@ class TestCustomerFile(IntegrationTestCase):
 			"the approval of the file that failed must not stay",
 		)
 
+	def by_hand(self, value: str) -> None:
+		frappe.db.delete("Property Setter", {"doc_type": "Customer", "field_name": "territory"})
+		make_property_setter("Customer", "territory", "label", value, "Data", is_system_generated=False)
+
+	def label(self) -> str:
+		return frappe.get_meta("Customer").get_field("territory").label
+
+	def test_what_was_set_by_hand_comes_back_when_the_setting_goes(self):
+		cf.apply({"customer": "P10 Foods"})
+		self.by_hand("Zone by hand")
+		cf.apply(without("approvals"))
+		self.assertEqual(self.label(), "Area")
+		cf.apply({"customer": "P10 Foods"})
+		self.assertEqual(self.label(), "Zone by hand")
+		self.assertEqual(frappe.get_meta("Customer").get_field("territory").reqd, 0)
+
+	def test_a_first_file_that_fails_leaves_what_was_set_by_hand(self):
+		cf.apply({"customer": "P10 Foods"})
+		self.by_hand("Zone by hand")
+		real, broken = cf._put, []
+
+		def fails_once(doctype, name, *args):
+			if doctype == "Workspace" and not broken:
+				broken.append(1)
+				frappe.db.commit()  # what changing a table does to everything before it
+				raise RuntimeError("the lights went out")
+			return real(doctype, name, *args)
+
+		with patch.object(cf, "_put", fails_once):
+			self.assertRaisesRegex(RuntimeError, "lights", cf.apply, without("approvals"))
+		self.assertEqual(self.label(), "Zone by hand")
+
+	def test_the_command_says_whether_the_site_is_as_before(self):
+		cf.apply(without("approvals"))
+		with TemporaryDirectory() as folder:
+			path = Path(folder) / "file.json"
+			path.write_text(json.dumps(changed("fields", label="Road")))
+			real, calls = cf._write, []
+
+			def fails(times):
+				def write(*args):
+					calls.append(1)
+					if len(calls) <= times:
+						raise RuntimeError("the lights went out")
+					return real(*args)
+
+				return write
+
+			for times, as_before in ((1, True), (2, False)):
+				calls.clear()
+				with self.subTest(times=times), patch.object(cf, "_write", fails(times)):
+					answer = cf.command("apply", str(path))
+					self.assertIn("lights", answer["failed"])
+					self.assertEqual(answer["as_before"], as_before)
+
+	def test_values_loops_and_conditions_are_allowed(self):
+		for text in (
+			"{% for row in doc.items %}{{ loop.index }} {{ row.item_name }} {{ row.get_formatted('amount', doc) }}{% endfor %}",
+			"{% if doc.grand_total > 100 and not doc.remarks %}{{ _('Big') }}{% else %}{{ doc.remarks or '-' }}{% endif %}",
+			"{% set total = doc.qty * 2 %}{{ total|round(2) }} {{ doc.name|upper }} {{ '}}' }}",
+			"<style>.a { color: red }</style><b>{{ doc.get_formatted('posting_date') }}</b>",
+		):
+			with self.subTest(text=text):
+				self.assertIsNone(cf._template_problem(text))
+
+	def test_an_approval_cannot_go_back_from_submitted(self):
+		steps = [
+			*FILE["approvals"][0]["steps"],
+			{"from": "P10 Approved", "action": "P10 Approve", "to": "P10 Draft", "role": "Sales Manager"},
+		]
+		self.assertIn("submitted", "\n".join(cf.check(changed("approvals", steps=steps))))
+
 	def test_an_update_applies_it_again_and_stops_when_it_no_longer_fits(self):
 		cf.apply(without("approvals"))
 		row = frappe.db.get_value("Custom Field", {"dt": "Customer", "fieldname": "cust_route"}, "name")
@@ -202,6 +278,40 @@ class TestCustomerFile(IntegrationTestCase):
 			),
 			("a database call", changed("print_formats", html="{{ frappe.db.sql('x') }}"), "only values"),
 			("a way out", changed("notifications", message="{{ doc.__class__ }}"), "only values"),
+			("deleting while printing", changed("print_formats", html="{{ doc.delete() }}"), "only values"),
+			(
+				"a method kept for later",
+				changed("print_formats", html="{% set x = doc.save %}{{ x() }}"),
+				"only values",
+			),
+			(
+				"our own word replaced",
+				changed("print_formats", html="{% set _ = doc.save %}{{ _() }}"),
+				"only values",
+			),
+			(
+				"a mark inside a text",
+				changed("print_formats", html="{{ '}}' ~ frappe.db.sql('x') }}"),
+				"only values",
+			),
+			("another mark", changed("print_formats", html="{{ '%}' ~ run_script('x') }}"), "only values"),
+			(
+				"a filter that reaches in",
+				changed("print_formats", html="{{ doc|attr('delete') }}"),
+				"only values",
+			),
+			("another file", changed("print_formats", html="{% include 'x.html' %}"), "only values"),
+			("a macro", changed("notifications", subject="{% macro x() %}{% endmacro %}"), "only values"),
+			(
+				"a tax field of India Compliance",
+				{
+					"customer": "P10 Foods",
+					"settings": [{"doctype": "Sales Invoice", "field": "place_of_supply", "hidden": True}],
+				},
+				"belongs to another app",
+			),
+			("the company", changed("fields", doctype="Company", after="abbr"), "belongs to the system"),
+			("the message log", changed("fields", doctype="Error Log"), "belongs to the system"),
 			("an unknown role", changed("pages", roles=["Nobody"]), "no role 'Nobody'"),
 			("a card nobody made", changed("pages", cards=["Missing"]), "no 'Missing' in cards"),
 			("figures of people", changed("cards", doctype="User", filters=[]), "belongs to the system"),

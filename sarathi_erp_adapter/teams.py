@@ -8,6 +8,7 @@ Frappe copies a record type's standard rules when a role is added to it, and the
 is why the record types are few and listed here, and why a test compares the copies with the standard rules.
 """
 
+import json
 from dataclasses import dataclass
 
 VIEW, WORK = "View", "Work"
@@ -172,28 +173,123 @@ ALLOWED = (
 )
 
 
-def apply() -> None:
-	"""Our roles' rules, and nobody else's. Idempotent."""
+# Following the standard rules
+# ----------------------------
+# Adding a role to a record type makes Frappe copy its rules and ignore the standard ones from then on. So we remember the standard
+# rules as they were copied; when a new version changes one, the copy follows, unless the customer has set something else there.
+
+STORE = "Sarathi Team Rules"
+
+
+def _key(row) -> str:
+	return f"{row.role}|{row.permlevel or 0}|{row.if_owner or 0}"
+
+
+def _rows(table: str, doctype: str) -> list:
+	import frappe
+
+	return frappe.get_all(
+		table,
+		{"parent": doctype},
+		["name", "role", "permlevel", "if_owner", *ALLOWED],
+		order_by="idx",
+		limit=0,
+	)
+
+
+def _standard(doctype: str) -> dict[str, list[int]]:
+	return {_key(row): [int(row[k] or 0) for k in ALLOWED] for row in _rows("DocPerm", doctype)}
+
+
+def _remembered() -> dict[str, dict[str, list[int]]]:
+	import frappe
+
+	return json.loads(frappe.db.get_single_value(STORE, "standard") or "{}")
+
+
+def _remember(rules: dict) -> None:
+	import frappe
+
+	frappe.db.set_single_value(STORE, "standard", json.dumps(rules, sort_keys=True))
+
+
+def _insert(doctype: str, key: str, values: list[int]) -> None:
+	import frappe
+
+	role, permlevel, if_owner = key.split("|")
+	frappe.get_doc(
+		{
+			"doctype": "Custom DocPerm",
+			"parent": doctype,
+			"parenttype": "DocType",
+			"parentfield": "permissions",
+			"role": role,
+			"permlevel": int(permlevel),
+			"if_owner": int(if_owner),
+			**dict(zip(ALLOWED, values, strict=True)),
+		}
+	).insert(ignore_permissions=True)
+
+
+def _follow(doctype: str, old: dict, new: dict) -> None:
+	"""Bring what changed in the standard rules since `old` into the copy."""
+	import frappe
+
+	copy = {_key(row): row for row in _rows("Custom DocPerm", doctype)}
+	for key in sorted(old.keys() | new.keys()):
+		if old.get(key) == new.get(key):
+			continue
+		row = copy.get(key)
+		here = [int(row[k] or 0) for k in ALLOWED] if row else None
+		if here == new.get(key):
+			continue
+		if here != old.get(key):
+			print(f"{doctype}: the standard rule {key} changed, and the customer's own rule stays")
+		elif key not in new:
+			frappe.db.delete("Custom DocPerm", {"name": row.name})
+		elif row:
+			frappe.db.set_value("Custom DocPerm", row.name, dict(zip(ALLOWED, new[key], strict=True)))
+		else:
+			_insert(doctype, key, new[key])
+	frappe.clear_cache(doctype=doctype)
+
+
+def _copy_standard_rules() -> None:
 	import frappe
 	from frappe.permissions import setup_custom_perms
 
-	for (doctype, role), allows in _rules().items():
+	before = _remembered()
+	remembered = dict(before)
+	for doctype in changed_doctypes():
 		setup_custom_perms(doctype)
+		now, old = _standard(doctype), before.get(doctype)
+		if old is None:
+			# copied by somebody else before: what differs from the standard is the customer's own and stays
+			copy = {
+				_key(row): [int(row[k] or 0) for k in ALLOWED] for row in _rows("Custom DocPerm", doctype)
+			}
+			old = {key: values for key, values in now.items() if copy.get(key) == values}
+		elif old != now:
+			_follow(doctype, old, now)
+			old = now
+		remembered[doctype] = old
+	if remembered != before:
+		_remember(remembered)
+
+
+def apply() -> None:
+	"""Our roles' rules, and nobody else's. Idempotent."""
+	import frappe
+
+	_copy_standard_rules()
+	for (doctype, role), allows in _rules().items():
 		values = {key: allows.get(key, 0) for key in ALLOWED}
-		key = {"parent": doctype, "role": role, "permlevel": 0, "if_owner": 0}
-		current = frappe.db.get_value("Custom DocPerm", key, ["name", *ALLOWED], as_dict=True)
+		at = {"parent": doctype, "role": role, "permlevel": 0, "if_owner": 0}
+		current = frappe.db.get_value("Custom DocPerm", at, ["name", *ALLOWED], as_dict=True)
 		if current and all(current[k] == v for k, v in values.items()):
 			continue
 		if current:
 			frappe.db.set_value("Custom DocPerm", current.name, values)
 		else:
-			frappe.get_doc(
-				{
-					"doctype": "Custom DocPerm",
-					"parenttype": "DocType",
-					"parentfield": "permissions",
-					**key,
-					**values,
-				}
-			).insert(ignore_permissions=True)
+			_insert(doctype, f"{role}|0|0", list(values.values()))
 		frappe.clear_cache(doctype=doctype)

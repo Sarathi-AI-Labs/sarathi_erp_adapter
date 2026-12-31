@@ -2,6 +2,8 @@
 """The account owner gives people their teams (P10-04). Run:
 bench --site <site> run-tests --app sarathi_erp_adapter --module sarathi_erp_adapter.tests.test_my_teams"""
 
+from unittest.mock import patch
+
 import frappe
 from frappe.tests import IntegrationTestCase
 
@@ -125,6 +127,51 @@ class TestMyTeams(IntegrationTestCase):
 		self.assertRaises(
 			frappe.ValidationError, call, PATH + "set_limit", BOSS, user=ANNA, doctype="User", names="[]"
 		)
+
+	def test_a_limit_for_one_kind_of_record_is_not_taken_for_a_whole_one(self):
+		name = frappe.get_all("Warehouse", {"is_group": 0}, pluck="name", limit=1)[0]
+		row = {"doctype": "User Permission", "user": ANNA, "allow": "Warehouse", "for_value": name}
+		frappe.get_doc({**row, "apply_to_all_doctypes": 0, "applicable_for": "Stock Entry"}).insert()
+		listed = lambda: next(p for p in call(PATH + "people", BOSS)["people"] if p["user"] == ANNA)["limits"]  # noqa: E731
+		self.assertEqual(listed(), {})
+		call(PATH + "set_limit", BOSS, user=ANNA, doctype="Warehouse", names=frappe.as_json([name]))
+		self.assertEqual(listed(), {"Warehouse": [name]})
+		call(PATH + "set_limit", BOSS, user=ANNA, doctype="Warehouse", names="[]")
+		left = frappe.get_all("User Permission", {"user": ANNA}, pluck="applicable_for")
+		self.assertEqual(left, ["Stock Entry"], "what was given by hand stays")
+
+	def test_those_who_look_after_the_system_cannot_be_limited(self):
+		for role in ("System Manager", "Sarathi Support"):
+			with self.subTest(role=role):
+				helper = person("p10.helper@example.com", role)
+				self.assertRaises(
+					frappe.ValidationError,
+					call,
+					PATH + "set_limit",
+					BOSS,
+					user=helper,
+					doctype="Warehouse",
+					names="[]",
+				)
+
+	def test_one_person_who_cannot_be_saved_does_not_stop_an_update(self):
+		other = person("p10.zoe@example.com", "Projects User")
+		self.give("marketing", "View")
+		self.give("marketing", "View", other)
+		role = teams.TEAMS["marketing"].view_role
+		for user in (ANNA, other):
+			frappe.db.delete("Has Role", {"parent": user, "role": role})
+			frappe.db.set_value("Sarathi Team Member", user, "roles_given", "[]")
+		real = my_teams._sync
+
+		def sync(member):
+			if member.user == ANNA:
+				raise frappe.ValidationError("no such language")
+			return real(member)
+
+		with patch.object(my_teams, "_sync", sync):
+			my_teams.apply()
+		self.assertIn(role, roles_of(other))
 
 	def test_the_list_shows_people_their_teams_and_other_access(self):
 		self.give("stock", "Work")

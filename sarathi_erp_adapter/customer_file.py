@@ -14,6 +14,7 @@ import re
 
 import frappe
 from frappe.utils import now_datetime
+from jinja2 import TemplateSyntaxError, nodes
 
 from sarathi_erp_adapter.dashboard_lock import product_change
 from sarathi_erp_adapter.team_dashboards import MODULE, _put
@@ -37,25 +38,26 @@ FIELD_TYPES = (
 	"Section Break",
 	"Column Break",
 )
-# Record types of these modules are the system itself: people, access, settings, mail, code.
-SYSTEM_MODULES = (
-	"Core",
-	"Custom",
-	"Desk",
-	"Email",
-	"Integrations",
-	"Website",
-	"Automation",
-	"Workflow",
-	"Printing",
-	"Social",
-	"Geo",
-	"Contacts",
-	"Sarathi ERP Adapter",
-	"GST India",
-	"Income Tax India",
-	"Audit Trail",
+# Only record types of the business itself; people, access, settings, mail and code are in other modules.
+BUSINESS_MODULES = (
+	"Accounts",
+	"Assets",
+	"Buying",
+	"CRM",
+	"FCRM",
+	"HR",
+	"Maintenance",
+	"Manufacturing",
+	"Payroll",
+	"Projects",
+	"Quality Management",
+	"Selling",
+	"Setup",
+	"Stock",
+	"Subcontracting",
+	"Support",
 )
+CLOSED = ("Authorization Rule", "Company", "Email Digest", "Party Type", "Transaction Deletion Record")
 OPEN_ANYWAY = ("Contact", "Address")
 # Figures and references that the law or the books depend on.
 KEPT_FIELDS = re.compile(
@@ -155,7 +157,8 @@ def _doctype_problem(name: str) -> str | None:
 	row = frappe.db.get_value("DocType", name, ["module", "istable", "issingle"], as_dict=True)
 	if not row:
 		return f"there is no record type {name!r} on this site"
-	if row.issingle or (row.module in SYSTEM_MODULES and name not in OPEN_ANYWAY):
+	business = (row.module in BUSINESS_MODULES and name not in CLOSED) or name in OPEN_ANYWAY
+	if row.issingle or not business:
 		return f"{name!r} belongs to the system and cannot be changed or shown"
 	return None
 
@@ -169,19 +172,63 @@ def _has_field(doctype: str, name: str, data: dict) -> bool:
 	)
 
 
+# What a print format or a message may be made of. Anything else in Jinja can reach program code.
+PARTS = (
+	nodes.Output, nodes.TemplateData, nodes.Const, nodes.Name, nodes.Getattr, nodes.Getitem, nodes.Slice, nodes.List, nodes.Tuple,
+	nodes.If, nodes.For, nodes.Assign, nodes.CondExpr, nodes.Compare, nodes.Operand, nodes.And, nodes.Or, nodes.Not, nodes.Neg,
+	nodes.Add, nodes.Sub, nodes.Mul, nodes.Div, nodes.Concat, nodes.Call, nodes.Keyword, nodes.Filter, nodes.Test,
+)  # fmt: skip
+FILTERS = ("abs", "capitalize", "default", "e", "escape", "first", "int", "float", "join", "last", "length", "list", "lower", "replace", "reverse", "round", "striptags", "title", "trim", "truncate", "upper")  # fmt: skip
+TESTS = (
+	"defined",
+	"undefined",
+	"none",
+	"even",
+	"odd",
+	"divisibleby",
+	"in",
+	"eq",
+	"ne",
+	"gt",
+	"lt",
+	"ge",
+	"le",
+)
+OUR_NAMES = ("doc", "_")
+
+
 def _template_problem(text: str) -> str | None:
-	"""Print formats and messages may fill in values of the record, and nothing else."""
+	"""Print formats and messages may fill in values of the record, and nothing else. The parsed text is walked, part by part."""
 	if re.search(r"<\s*(script|iframe|object|embed|link|meta)\b|\bon\w+\s*=|javascript:", text, re.I):
 		return "scripts are not allowed"
-	for code in re.findall(r"{[{%](.*?)[%}]}", text, re.S):
-		if re.search(r"\b(frappe|import|include|extends|macro|call|self|request|config)\b|__", code):
-			return f"{code.strip()!r} is not allowed; only values of the record are"
+	refused = "{} is not allowed; only values of the record, conditions and loops are"
 	try:
-		from jinja2 import TemplateSyntaxError
-
-		frappe.get_jenv().parse(text)
+		tree = frappe.get_jenv().parse(text)
 	except TemplateSyntaxError as exc:
 		return f"the text cannot be read: {exc}"
+	found = list(tree.find_all(nodes.Node))
+	made = {node.name for node in found if isinstance(node, nodes.Name) and node.ctx == "store"}
+	if made & set(OUR_NAMES):
+		return refused.format("another value for 'doc' or '_'")
+	for node in found:
+		kind = type(node).__name__
+		if not isinstance(node, PARTS):
+			return refused.format(kind)
+		if isinstance(node, nodes.Name) and node.name not in (*OUR_NAMES, "loop", *made):
+			return refused.format(repr(node.name))
+		if isinstance(node, nodes.Getattr) and node.attr.startswith("_"):
+			return refused.format(repr(node.attr))
+		if isinstance(node, nodes.Getitem) and "_" == str(getattr(node.arg, "value", ""))[:1]:
+			return refused.format("a name that starts with _")
+		if isinstance(node, nodes.Filter) and node.name not in FILTERS:
+			return refused.format(repr(node.name))
+		if isinstance(node, nodes.Test) and node.name not in TESTS:
+			return refused.format(repr(node.name))
+		if isinstance(node, nodes.Call):
+			words = isinstance(node.node, nodes.Name) and node.node.name == "_"
+			shown = isinstance(node.node, nodes.Getattr) and node.node.attr == "get_formatted"
+			if not (words or shown) or node.dyn_args or node.dyn_kwargs:
+				return refused.format("calling something")
 	return None
 
 
@@ -232,28 +279,31 @@ def _setting(row, data):
 	if KEPT_FIELDS.search(row["field"]):
 		yield f"{row['field']!r} belongs to the books, to tax or to Sarathi and cannot be changed"
 		return
+	if frappe.db.exists("Custom Field", {"dt": row["doctype"], "fieldname": row["field"]}):
+		yield f"{row['field']!r} belongs to another app, for example for GST; change your own fields under 'fields'"
+		return
 	df = frappe.get_meta(row["doctype"]).get_field(row["field"])
 	if not df or row["field"].startswith(FIELD_PREFIX):
 		yield f"{row['doctype']} has no standard field {row['field']!r}"
 		return
 	if len(row) < 3:
 		yield "says nothing to change"
-	standard = frappe.db.get_value(
-		"DocField", {"parent": row["doctype"], "fieldname": row["field"]}, ["reqd", "read_only"], as_dict=True
-	)
-	if standard and standard.reqd and (row.get("hidden") or row.get("required") is False):
+	needed = frappe.db.get_value("DocField", {"parent": row["doctype"], "fieldname": row["field"]}, "reqd")
+	if needed and (row.get("hidden") or row.get("required") is False):
 		yield "the product needs this field; it cannot be hidden or left empty"
 	if row.get("hidden") and row.get("required"):
 		yield "a required field cannot be hidden"
 
 
 def _approval(row, data):
-	names = []
+	names, submitted = [], set()
 	for n, state in enumerate(row["states"], 1):
 		wrong = _shape(state, STATE, f"state {n}")
 		yield from wrong
 		if not wrong:
 			names.append(state["name"])
+			if state.get("submitted"):
+				submitted.add(state["name"])
 			if problem := _roles_problem([state["role"]]):
 				yield problem
 	for n, step in enumerate(row["steps"], 1):
@@ -264,6 +314,8 @@ def _approval(row, data):
 		for end in ("from", "to"):
 			if step[end] not in names:
 				yield f"step {n}: there is no state {step[end]!r}"
+		if step["from"] in submitted and step["to"] not in submitted:
+			yield f"step {n}: a submitted record cannot go back to a draft"
 		if problem := _roles_problem([step["role"]]):
 			yield problem
 	if len(set(names)) != len(names):
@@ -403,15 +455,18 @@ def _custom_field(row) -> dict:
 	}
 
 
-def _setters(row) -> dict[str, tuple[str, str]]:
-	"""property -> (type, value)"""
+PROPERTIES = {"label": "Data", "reqd": "Check", "hidden": "Check"}
+
+
+def _setters(row) -> dict[str, str]:
+	"""property -> value"""
 	found = {}
 	if "label" in row:
-		found["label"] = ("Data", row["label"])
+		found["label"] = row["label"]
 	if "required" in row:
-		found["reqd"] = ("Check", str(int(row["required"])))
+		found["reqd"] = str(int(row["required"]))
 	if "hidden" in row:
-		found["hidden"] = ("Check", str(int(row["hidden"])))
+		found["hidden"] = str(int(row["hidden"]))
 	return found
 
 
@@ -593,16 +648,24 @@ def _write(old: dict, new: dict) -> None:
 		for r in new.get("settings", [])
 		for prop, value in _setters(r).items()
 	}
-	before = {(r["doctype"], r["field"], prop) for r in old.get("settings", []) for prop in _setters(r)}
-	for doctype, name, prop in before - set(wanted):
-		for row in frappe.get_all(
-			"Property Setter", {"doc_type": doctype, "field_name": name, "property": prop}, pluck="name"
-		):
+	kept = json.loads(frappe.db.get_single_value(DOCTYPE, "settings_before") or "{}")
+	at = lambda key: {"doc_type": key[0], "field_name": key[1], "property": key[2]}  # noqa: E731
+	for key in wanted:
+		if "|".join(key) not in kept:
+			# what was set by hand or by the product comes back when the setting leaves the file
+			row = frappe.db.get_value("Property Setter", at(key), ["value", "is_system_generated"])
+			kept["|".join(key)] = list(row) if row else None
+	frappe.db.set_single_value(DOCTYPE, "settings_before", json.dumps(kept))
+	for text in [text for text in kept if tuple(text.split("|")) not in wanted]:
+		key, value = tuple(text.split("|")), kept.pop(text)
+		for row in frappe.get_all("Property Setter", at(key), pluck="name"):
 			frappe.delete_doc("Property Setter", row, ignore_permissions=True)
-	for (doctype, name, prop), (kind, value) in wanted.items():
-		key = {"doc_type": doctype, "field_name": name, "property": prop}
-		if frappe.db.get_value("Property Setter", key, "value") != value:
-			make_property_setter(doctype, name, prop, value, kind)
+		if value:
+			make_property_setter(*key, value[0], PROPERTIES[key[2]], is_system_generated=bool(value[1]))
+	frappe.db.set_single_value(DOCTYPE, "settings_before", json.dumps(kept))
+	for key, value in wanted.items():
+		if frappe.db.get_value("Property Setter", at(key), "value") != value:
+			make_property_setter(*key, value, PROPERTIES[key[2]])
 
 	records = _records(new) if new else {}
 	for approval in new.get("approvals", []):
@@ -635,6 +698,10 @@ def _custom(doctype: str, fieldname: str, values: dict) -> None:
 	doc.save()
 
 
+class HalfDone(Exception):
+	"""The site is not as before: only its backup is."""
+
+
 def apply(data: dict) -> list[str]:
 	"""Apply the file; returns what changed. All of it, or the site as it was."""
 	if wrong := check(data):
@@ -653,12 +720,17 @@ def apply(data: dict) -> list[str]:
 						"content": json.dumps(data),
 					},
 				)
-	except Exception:
+	except Exception as exc:
 		frappe.db.rollback()
-		with product_change():
-			_write(data, old)
-		frappe.db.commit()
-		frappe.clear_cache()
+		try:
+			with product_change():
+				_write(data, old)
+			frappe.db.commit()
+		except Exception as second:
+			frappe.db.rollback()
+			raise HalfDone(f"{exc}; and the file before could not be put back: {second}") from exc
+		finally:
+			frappe.clear_cache()
 		raise
 	frappe.clear_cache()
 	return lines
@@ -681,11 +753,17 @@ def after_migrate() -> None:
 
 
 def command(what: str, file: str | None = None) -> dict:
-	"""`file` is a path inside the site's folder. Answers in one line of JSON, also when the file is wrong."""
-	if what == "undo":
-		return {"wrong": [], "changes": undo()}
-	with open(file) as handle:
-		data = json.load(handle)
-	if wrong := check(data):
-		return {"wrong": wrong, "changes": []}
-	return {"wrong": [], "changes": changes(data) if what == "check" else apply(data)}
+	"""`file` is a path inside the site's folder. Answers in one line of JSON, also when something fails: `as_before` then says
+	whether the site is as it was."""
+	data = None
+	if what != "undo":
+		with open(file) as handle:
+			data = json.load(handle)
+		if wrong := check(data):
+			return {"wrong": wrong, "changes": []}
+	try:
+		done = undo() if what == "undo" else changes(data) if what == "check" else apply(data)
+	except Exception as exc:
+		frappe.db.rollback()
+		return {"wrong": [], "changes": [], "failed": str(exc), "as_before": not isinstance(exc, HalfDone)}
+	return {"wrong": [], "changes": done}

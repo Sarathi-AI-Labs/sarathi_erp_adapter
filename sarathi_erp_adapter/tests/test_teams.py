@@ -84,8 +84,7 @@ class TestTeams(IntegrationTestCase):
 			self.assertLessEqual(set(teams.reads_of(key)), set(teams.reads_of("owner")), key)
 
 	def test_our_copies_of_the_standard_rules_are_still_the_standard_ones(self):
-		"""Adding a role to a record type copies its rules, and the copy no longer follows ERPNext. This fails when a new version
-		changes a rule, so that somebody looks at it."""
+		"""Adding a role to a record type copies its rules, and Frappe then stops looking at the standard ones."""
 		# rules that others add on top: Frappe HR's self service, and the commands of ours that Core may run
 		added = {*teams.role_names(), "Employee Self Service", "Sarathi Automation"}
 		for doctype in teams.changed_doctypes():
@@ -94,6 +93,49 @@ class TestTeams(IntegrationTestCase):
 				self.assertEqual([row for row in standard if row not in copy], [], "missing or changed")
 				extra = {row[0] for row in copy if row not in standard and not self.from_hr(doctype, row)}
 				self.assertLessEqual(extra, added, "no longer in the standard rules")
+
+	def test_a_new_version_changes_the_copies_but_not_what_the_customer_changed(self):
+		"""ERPNext changes, adds and removes a rule; the copies follow, except where the customer has set something else."""
+
+		def as_new():
+			frappe.db.delete("Custom DocPerm", {"parent": "Lead"})
+			teams._remember({k: v for k, v in teams._remembered().items() if k != "Lead"})
+			teams.apply()
+
+		as_new()
+		self.addCleanup(as_new)
+		now = teams._standard("Lead")
+		older = {key: list(values) for key, values in now.items()}
+		user, manager = "Sales User|0|0", "Sales Manager|0|0"
+		export = teams.ALLOWED.index("export")
+		older[user][export] = 1 - now[user][export]
+		older[manager][export] = 1 - now[manager][export]
+		older["Projects User|0|0"] = [1] * len(teams.ALLOWED)
+		added = next(k for k in now if k not in (user, manager))
+		del older[added]
+
+		def copy(key, delete=False):
+			role, level, own = key.split("|")
+			at = {"parent": "Lead", "role": role, "permlevel": level, "if_owner": own}
+			if delete:
+				frappe.db.delete("Custom DocPerm", at)
+			return frappe.db.get_value("Custom DocPerm", at, ["name", *teams.ALLOWED], as_dict=True)
+
+		# the site as the older version left it; the customer took "print" from the managers
+		frappe.db.set_value("Custom DocPerm", copy(user).name, "export", older[user][export])
+		frappe.db.set_value(
+			"Custom DocPerm", copy(manager).name, {"export": older[manager][export], "print": 0}
+		)
+		copy(added, delete=True)
+		teams._insert("Lead", "Projects User|0|0", older["Projects User|0|0"])
+		teams._remember({**teams._remembered(), "Lead": older})
+
+		teams.apply()
+		self.assertEqual(copy(user).export, now[user][export])
+		self.assertTrue(copy(added))
+		self.assertFalse(copy("Projects User|0|0"))
+		self.assertEqual((copy(manager).export, copy(manager).print), (older[manager][export], 0))
+		self.assertEqual(teams._remembered()["Lead"], now)
 
 	def from_hr(self, doctype: str, row: tuple) -> bool:
 		"""Frappe HR opens the private fields of an employee (level 1) with rules of its own."""

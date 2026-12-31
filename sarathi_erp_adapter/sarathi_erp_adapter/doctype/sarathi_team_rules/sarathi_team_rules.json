@@ -1,0 +1,33 @@
+{
+ "doctype": "DocType",
+ "name": "Sarathi Team Rules",
+ "module": "Sarathi ERP Adapter",
+ "custom": 0,
+ "editable_grid": 0,
+ "engine": "InnoDB",
+ "track_changes": 0,
+ "fields": [
+  {
+   "fieldname": "standard",
+   "label": "Standard Rules When Copied",
+   "fieldtype": "Long Text",
+   "read_only": 1
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1
+  }
+ ],
+ "modified": "2027-01-01 03:00:00.000000",
+ "creation": "2027-01-01 03:00:00.000000",
+ "owner": "Administrator",
+ "modified_by": "Administrator",
+ "idx": 0,
+ "istable": 0,
+ "issingle": 1,
+ "field_order": [
+  "standard"
+ ]
+}

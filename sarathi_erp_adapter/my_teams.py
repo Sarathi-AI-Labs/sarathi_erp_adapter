@@ -17,6 +17,7 @@ DOCTYPE = "Sarathi Team Member"
 LIMITS = ("Company", "Branch", "Warehouse")
 NOT_PEOPLE = ("Administrator", "Guest")
 SERVICE = "Sarathi Automation"
+CARETAKERS = {"System Manager", "Sarathi Support"}
 
 
 def _allowed() -> None:
@@ -117,7 +118,10 @@ def people() -> dict:
 		roles.setdefault(row.parent, set()).add(row.role)
 	limits: dict[str, dict] = {}
 	for row in frappe.get_all(
-		"User Permission", {"allow": ("in", LIMITS)}, ["user", "allow", "for_value"], limit=0
+		"User Permission",
+		{"allow": ("in", LIMITS), "apply_to_all_doctypes": 1},
+		["user", "allow", "for_value"],
+		limit=0,
 	):
 		limits.setdefault(row.user, {}).setdefault(row.allow, []).append(row.for_value)
 	shown = []
@@ -189,17 +193,19 @@ def set_limit(user: str, doctype: str, names: str | list[str]) -> dict:
 		if not frappe.db.exists(doctype, name):
 			frappe.throw(_("{0} {1} does not exist.").format(_(doctype), name))
 	member = _member(user)
+	if CARETAKERS & set(_roles_of(user)):
+		frappe.throw(_("A person who looks after the system cannot be limited."))
+	# a limit for one kind of record only, made by hand, is not ours and is no whole limit
+	at = {"user": user, "allow": doctype, "apply_to_all_doctypes": 1}
 	given = [tuple(row) for row in json.loads(member.limits_given)]
-	has = set(frappe.get_all("User Permission", {"user": user, "allow": doctype}, pluck="for_value"))
+	has = set(frappe.get_all("User Permission", at, pluck="for_value"))
 	for name in set(names) - has:
-		frappe.get_doc(
-			{"doctype": "User Permission", "user": user, "allow": doctype, "for_value": name}
-		).insert(ignore_permissions=True)
+		frappe.get_doc({"doctype": "User Permission", **at, "for_value": name}).insert(
+			ignore_permissions=True
+		)
 		given.append((doctype, name))
 	for row in [row for row in given if row[0] == doctype and row[1] not in names]:
-		for old in frappe.get_all(
-			"User Permission", {"user": user, "allow": doctype, "for_value": row[1]}, pluck="name"
-		):
+		for old in frappe.get_all("User Permission", {**at, "for_value": row[1]}, pluck="name"):
 			frappe.delete_doc("User Permission", old, ignore_permissions=True)
 		given.remove(row)
 	member.limits_given = json.dumps(sorted(given))
@@ -229,4 +235,10 @@ def apply() -> None:
 		if frappe.db.get_value("User", name, "enabled") and not frappe.db.exists(
 			"User Role Profile", {"parent": name, "parenttype": "User"}
 		):
-			_sync(frappe.get_doc(DOCTYPE, name))
+			frappe.db.savepoint("my_teams")
+			try:
+				_sync(frappe.get_doc(DOCTYPE, name))
+			except Exception as exc:  # one person's record must not stop an update
+				frappe.db.rollback(save_point="my_teams")
+				frappe.log_error(f"My Teams: {name}")
+				print(f"My Teams: {name} keeps the access of before: {exc}")

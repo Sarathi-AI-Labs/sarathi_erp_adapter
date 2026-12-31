@@ -36,6 +36,12 @@
    "label": "Fields Ever Added",
    "fieldtype": "Long Text",
    "read_only": 1
+  },
+  {
+   "fieldname": "settings_before",
+   "label": "Settings Before",
+   "fieldtype": "Long Text",
+   "read_only": 1
   }
  ],
  "permissions": [
@@ -56,6 +62,7 @@
   "applied_on",
   "content",
   "previous",
-  "fields_ever"
+  "fields_ever",
+  "settings_before"
  ]
 }
