@@ -32,7 +32,10 @@ def _only_here() -> None:
 
 def _tiles() -> dict[str, str]:
 	"""App -> its address, for the apps that this person may use: what Frappe's own home screen offers."""
-	return {tile["name"]: tile["route"] for tile in get_apps()}
+	tiles = {tile["name"]: tile["route"] for tile in get_apps()}
+	if "Raven User" not in frappe.get_roles():
+		tiles.pop("raven", None)  # Team Chat goes on offering itself to somebody it no longer lets in
+	return tiles
 
 
 def _requests() -> list:
