@@ -7,6 +7,8 @@ import json
 import frappe
 from frappe.tests import IntegrationTestCase
 
+from sarathi_erp_adapter.dashboard_lock import product_change
+
 GET = "frappe.desk.doctype.dashboard_chart.dashboard_chart.get"
 STOCK, HR_ONLY = "p10.stock@example.com", "p10.employee@example.com"
 ONE, TWO = "p10.one@example.com", "p10.two@example.com"
@@ -32,11 +34,12 @@ def allow_only(user: str, doctype: str, name: str) -> str:
 
 
 def chart(name: str, **values) -> str:
-	return (
-		frappe.get_doc({"doctype": "Dashboard Chart", "chart_name": name, "filters_json": "[]", **values})
-		.insert(ignore_permissions=True)
-		.name
-	)
+	with product_change():
+		return (
+			frappe.get_doc({"doctype": "Dashboard Chart", "chart_name": name, "filters_json": "[]", **values})
+			.insert(ignore_permissions=True)
+			.name
+		)
 
 
 def call(path: str, user: str, **args):

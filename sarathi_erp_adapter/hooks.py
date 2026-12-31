@@ -71,6 +71,13 @@ extend_doctype_class = {
 # The outbox (P4-01): one event row per change, in the same transaction as the document.
 doc_events = {
 	"*": {"before_submit": "sarathi_erp_adapter.command_modes.block_command_submit"},
+	# Shared dashboards change only through product updates (P10-02).
+	("Dashboard Chart", "Number Card", "Dashboard"): {
+		"before_insert": "sarathi_erp_adapter.dashboard_lock.refuse",
+		"validate": "sarathi_erp_adapter.dashboard_lock.refuse",
+		"before_rename": "sarathi_erp_adapter.dashboard_lock.refuse",
+		"on_trash": "sarathi_erp_adapter.dashboard_lock.refuse",
+	},
 	"Sales Invoice": {
 		"on_submit": "sarathi_erp_adapter.outbox.invoice_submitted",
 		"on_cancel": "sarathi_erp_adapter.outbox.invoice_cancelled",
