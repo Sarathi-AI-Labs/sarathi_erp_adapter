@@ -115,8 +115,39 @@ class TestTheAppsPage(Hosted):
 		self.assertEqual([r["key"] for r in found["requests"]], ["crm"])
 		self.assertEqual(found["apps"], ["hr_payroll", "helpdesk", "telephony"])
 		self.assertGreater(found["disk_used"], 1024**2)
+		self.assertEqual(found["backup_hours"], 0)
 		age = frappe.utils.time_diff_in_seconds(frappe.utils.now(), found["last_backup"])
 		self.assertTrue(-5 < age < 60, age)  # in this site's own time
+
+	def test_the_owners_link_works_once_and_for_a_day(self):
+		from frappe.core.doctype.user.user import _get_user_for_update_password as opens
+		from frappe.utils import add_to_date, now_datetime
+
+		frappe.set_user("Administrator")
+		for lasts in (1200, 0):
+			frappe.db.set_single_value("System Settings", "reset_password_link_expiry_duration", lasts)
+			frappe.clear_document_cache("System Settings", "System Settings")
+			frappe.local.system_settings = None
+			found = ca.owner_link(OWNER.upper())
+			self.assertEqual(found["email"], OWNER)
+			key = found["link"].split("/update-password?key=")[1]
+			self.assertNotIn(key, frappe.as_json(frappe.get_doc("User", OWNER).as_dict()))
+			start = now_datetime()
+			frappe.local.system_settings = None
+			for hours, works in ((23, True), (25, False)):
+				with patch(
+					"frappe.core.doctype.user.user.now_datetime", return_value=add_to_date(start, hours=hours)
+				):
+					self.assertEqual(not opens(key, None).get("message"), works, (lasts, hours))
+			again = ca.owner_link(OWNER)["link"]
+			self.assertNotEqual(again, found["link"])
+			self.assertTrue(opens(key, None).get("message"))  # the new one ends the old one
+
+	def test_no_link_for_somebody_who_is_not_an_enabled_owner(self):
+		frappe.set_user("Administrator")
+		self.assertEqual(ca.owner_link(OTHER), {})
+		self.assertEqual(ca.owner_link("Administrator"), {})
+		self.assertEqual(ca.owner_link("nobody@example.com"), {})
 
 	def test_an_answer_reaches_the_owner_once(self):
 		for ok, status, state in ((False, mm.DECLINED, "locked"), (True, mm.DONE, "open")):

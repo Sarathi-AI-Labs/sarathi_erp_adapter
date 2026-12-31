@@ -128,7 +128,10 @@ def overview() -> dict:
 	for c in clients:
 		c.apps = _split(c.apps)
 		c.open = still_open.get(c.name)
+	from sarathi_erp_adapter import clients_mail
+
 	return {
+		"warnings": clients_mail.warnings(),
 		"clients": clients,
 		"requests": frappe.get_all(ACTION, {"status": REQUESTED}, fields, order_by="creation"),
 		"history": frappe.get_all(
@@ -350,6 +353,8 @@ def due() -> dict | None:
 			"owner_email": c.owner_email,
 		}
 		out |= {"customer": c.customer, "plan": c.plan, "addons": _split(c.apps), "company": company}
+	if out["action"] == "welcome":
+		out["owner_email"] = frappe.db.get_value(CLIENT, out["client"], "owner_email") or ""
 	return out
 
 

@@ -15,7 +15,7 @@ import frappe
 from frappe import _
 from frappe.utils import add_months, cint, format_date, format_datetime, get_datetime, getdate, now_datetime
 
-from sarathi_erp_adapter import my_modules
+from sarathi_erp_adapter import clients_admin, my_modules
 
 ROLE, DOCTYPE, BLOCKED = my_modules.ROLE, "Sarathi Update", "Sarathi Blocked Day"
 OFFERED, SCHEDULED, RUNNING, INSTALLED, FAILED, REPLACED = (
@@ -27,6 +27,7 @@ OFFERED, SCHEDULED, RUNNING, INSTALLED, FAILED, REPLACED = (
 	"Replaced",
 )
 OPEN = (OFFERED, SCHEDULED)
+SOON = "Soon"  # an answer for the helper only
 FIX_DAYS, FEATURE_MONTHS = 7, 6
 STRETCH = {True: 7, False: 31}  # days that blocked days can move the last day on: urgent, feature
 LATE_HOURS = 3  # a server that was off longer than this waits for the next quiet hour
@@ -258,15 +259,31 @@ def due() -> dict | None:
 		_tell(doc, _("Reminder: Sarathi Business Cloud {0} is ready").format(doc.version), _offer_text(doc))
 	if now < doc.run_at:
 		if not doc.warned and now >= doc.run_at - dt.timedelta(minutes=my_modules.WARN_MINUTES):
-			my_modules.warn_people(doc.run_at)
-			doc.db_set("warned", 1)
+			return _warn(doc, doc.run_at)
 		return None
 	if now > doc.run_at + dt.timedelta(hours=LATE_HOURS) or (
 		doc.status == SCHEDULED and _is_blocked(today, _blocked())
 	):
 		doc.db_set({"run_at": _next_quiet(now), "warned": 0})
 		return None
+	if clients_admin.is_admin_site() and not doc.warned:  # "Now", with other people's clients on the server
+		doc.db_set("run_at", now + dt.timedelta(minutes=my_modules.WARN_MINUTES))
+		return _warn(doc, doc.run_at)
 	return {"name": doc.name, "status": SCHEDULED}
+
+
+def _warn(doc, run_at: dt.datetime) -> dict | None:
+	"""The people of this site. On the admin site also an answer for the helper, which tells the people of every client."""
+	my_modules.warn_people(run_at)
+	doc.db_set("warned", 1)
+	if clients_admin.is_admin_site():
+		seconds = (run_at - now_datetime()).total_seconds()
+		return {"name": doc.name, "status": SOON, "minutes": max(1, round(seconds / 60))}
+
+
+def starts_soon(minutes: int) -> None:
+	"""On a client's site: the server is about to be updated. In minutes, because the sites' time zones may differ."""
+	my_modules.warn_people(now_datetime() + dt.timedelta(minutes=cint(minutes)))
 
 
 def started(name: str) -> None:

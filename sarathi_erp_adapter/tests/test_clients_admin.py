@@ -335,6 +335,10 @@ class TestHelper(AdminSite):
 			},
 		)
 
+	def test_the_welcome_action_says_who_the_owner_is(self):
+		ca.ask(self.active(), "welcome")
+		self.assertEqual(ca.due()["owner_email"], WORDS["owner_email"])
+
 	def test_a_cut_off_action_comes_first_then_the_oldest_that_is_due(self):
 		self.active()
 		self.active(address="def.example.com")

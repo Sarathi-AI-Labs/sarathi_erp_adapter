@@ -36,9 +36,7 @@ NOT_PEOPLE = ("Administrator", "Guest")
 def _only_the_owner() -> None:
 	client_apps._only_here()
 	if not client_apps._is_owner():
-		frappe.throw(
-			_("Only a Sarathi Account Owner may choose who uses which app."), frappe.PermissionError
-		)
+		frappe.throw(_("Only a Sarathi Account Owner may choose who uses which app."), frappe.PermissionError)
 
 
 def _apps() -> list[str]:
@@ -99,9 +97,9 @@ def set_app(user: str, key: str, on: int) -> dict:
 		doc.add_roles(*ROLES[key])
 	elif not cint(on) and was["because"]:
 		frappe.throw(
-			_("{0} is open to this person because of the role {1}. Change that in the user's settings.").format(
-				label, _(was["because"])
-			)
+			_(
+				"{0} is open to this person because of the role {1}. Change that in the user's settings."
+			).format(label, _(was["because"]))
 		)
 	elif not cint(on) and was["on"]:
 		doc.flags.ignore_permissions = True
@@ -109,12 +107,14 @@ def set_app(user: str, key: str, on: int) -> dict:
 	if key == "helpdesk" and not was["because"]:
 		_agent(doc, cint(on))
 	row = next(p for p in people() if p["user"] == user)
-	if row["apps"][key]["on"] != bool(cint(on)):  # a role profile puts its own roles back when the user is saved
+	if row["apps"][key]["on"] != bool(
+		cint(on)
+	):  # a role profile puts its own roles back when the user is saved
 		profiles = ", ".join(p.role_profile for p in doc.get("role_profiles") or [])
 		frappe.throw(
-			_("The role profile {0} decides what this person may use. Change it in the user's settings.").format(
-				profiles
-			)
+			_(
+				"The role profile {0} decides what this person may use. Change it in the user's settings."
+			).format(profiles)
 		)
 	return row
 

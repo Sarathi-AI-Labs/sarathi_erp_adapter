@@ -115,17 +115,24 @@ frappe.pages["sarathi-apps"].on_page_load = function (wrapper) {
 					$box.prop("disabled", false);
 					frappe.show_alert({
 						message: on
-							? __("{0} can use {1}.", [person.name, app.label].map(frappe.utils.escape_html))
-							: __("{0} can no longer use {1}.", [person.name, app.label].map(frappe.utils.escape_html)),
+							? __(
+									"{0} can use {1}.",
+									[person.name, app.label].map(frappe.utils.escape_html)
+							  )
+							: __(
+									"{0} can no longer use {1}.",
+									[person.name, app.label].map(frappe.utils.escape_html)
+							  ),
 						indicator: "green",
 					});
 				}, undo);
 		};
 		if (on || app.key !== "crm") return send();
 		frappe.confirm(
-			__("Take Sales CRM away from {0}? The same role opens selling in ERPNext, so that ends too.", [
-				frappe.utils.escape_html(person.name),
-			]),
+			__(
+				"Take Sales CRM away from {0}? The same role opens selling in ERPNext, so that ends too.",
+				[frappe.utils.escape_html(person.name)]
+			),
 			send,
 			undo
 		);
@@ -143,10 +150,17 @@ frappe.pages["sarathi-apps"].on_page_load = function (wrapper) {
 			)
 			.appendTo($people);
 		given.forEach((a) => {
-			if (notes[a.key]) $(`<p class="text-muted note"></p>`).text(`${a.label}: ${notes[a.key]}`).appendTo($people);
+			if (notes[a.key])
+				$(`<p class="text-muted note"></p>`)
+					.text(`${a.label}: ${notes[a.key]}`)
+					.appendTo($people);
 		});
 		$(`<p class="text-muted note"></p>`)
-			.text(__("What a person may do in ERPNext itself is set in their user settings: open the name."))
+			.text(
+				__(
+					"What a person may do in ERPNext itself is set in their user settings: open the name."
+				)
+			)
 			.appendTo($people);
 		$("<ul>")
 			.append(

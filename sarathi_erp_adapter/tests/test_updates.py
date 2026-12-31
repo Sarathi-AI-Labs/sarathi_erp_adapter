@@ -112,6 +112,36 @@ class TestUpdates(IntegrationTestCase):
 		self.now = dt.datetime(2027, 1, 12, 22, 0, 30)
 		self.assertEqual(up.due()["name"], "v2027.01.0")
 
+	def test_the_admin_site_tells_every_client_before_an_update(self):
+		self.offer()
+		with (
+			patch.dict(frappe.conf, {"sarathi_admin_site": 1}),
+			patch.object(up.my_modules, "warn_people") as told,
+		):
+			self.owner(up.choose, "v2027.01.0", "2027-01-12 22:00:00")
+			self.now = dt.datetime(2027, 1, 12, 21, 54)
+			self.assertIsNone(up.due())
+			self.now = dt.datetime(2027, 1, 12, 21, 56)
+			self.assertEqual(up.due(), {"name": "v2027.01.0", "status": "Soon", "minutes": 4})
+			self.assertIsNone(up.due())  # once
+			self.now = dt.datetime(2027, 1, 12, 22, 0)
+			self.assertEqual(up.due()["status"], "Scheduled")
+			told.assert_called_once_with(dt.datetime(2027, 1, 12, 22, 0))
+
+	def test_now_on_the_admin_site_leaves_the_clients_five_minutes(self):
+		self.offer()
+		with patch.dict(frappe.conf, {"sarathi_admin_site": 1}), patch.object(up.my_modules, "warn_people"):
+			self.owner(up.choose, "v2027.01.0")
+			self.assertEqual(up.due(), {"name": "v2027.01.0", "status": "Soon", "minutes": 5})
+			self.assertIsNone(up.due())
+			self.now += dt.timedelta(minutes=5)
+			self.assertEqual(up.due()["status"], "Scheduled")
+
+	def test_a_client_is_told_in_its_own_time(self):
+		with patch.object(up.my_modules, "warn_people") as told:
+			up.starts_soon(4)
+		told.assert_called_once_with(NOW + dt.timedelta(minutes=4))
+
 	def test_later_takes_the_time_back_and_the_last_day_still_holds(self):
 		self.offer()
 		self.owner(up.choose, "v2027.01.0", "2027-01-12 22:00:00")

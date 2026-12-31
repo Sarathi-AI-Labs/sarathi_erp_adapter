@@ -8,13 +8,14 @@ ask for. Everybody else sees the apps they may use, and never hears of the other
 A request is only a record. The helper on the server collects it with `asked()` and brings Sarathi's answer with `answered()`.
 """
 
+import time
 from datetime import UTC, datetime
 from pathlib import Path
 
 import frappe
 from frappe import _
 from frappe.apps import get_apps
-from frappe.utils import convert_utc_to_system_timezone, now_datetime
+from frappe.utils import add_to_date, cint, convert_utc_to_system_timezone, now_datetime
 
 from sarathi_erp_adapter import hr_only, modules_state, my_modules
 from sarathi_erp_adapter.my_modules import ASKED, DECLINED, DOCTYPE, DONE, ROLE
@@ -131,8 +132,30 @@ def facts() -> dict:
 		"requests": asked(),
 		"apps": [key for key, state in states.items() if state == modules_state.ON],
 		"last_backup": newest and newest.strftime("%Y-%m-%d %H:%M:%S"),
+		"backup_hours": int((time.time() - max(dumps)) // 3600) if dumps else None,
 		"disk_used": files + int(database[0][0] or 0),
 	}
+
+
+def owner_link(email: str = "") -> dict:
+	"""A link for the account owner to set a password: it works once and for 24 hours. `email`: who it must be; empty: the first owner.
+	The key itself is stored nowhere, only its hash."""
+	having = frappe.get_all("Has Role", {"role": ROLE, "parenttype": "User"}, pluck="parent")
+	who = {"name": ("in", [u for u in having if u != "Administrator"] or [""]), "enabled": 1}
+	owners = frappe.get_all("User", who, ["name", "email", "full_name"], order_by="creation")
+	owner = next((o for o in owners if not email or o.email.lower() == email.lower()), None)
+	if not owner:
+		return {}
+	user = frappe.get_doc("User", owner.name)
+	link = user._reset_password()
+	field, day = "reset_password_link_expiry_duration", 24 * 3600
+	lasts = cint(frappe.db.get_single_value("System Settings", field))
+	if not lasts:  # on this site no such link ever ends
+		frappe.db.set_single_value("System Settings", field, day)
+		frappe.clear_document_cache("System Settings", "System Settings")
+	else:  # this one link ends after a day; the ones people ask for themselves keep the site's time
+		user.db_set("last_reset_password_key_generated_on", add_to_date(now_datetime(), seconds=day - lasts))
+	return {"link": link, "email": owner.email, "name": owner.full_name}
 
 
 def answered(name: str, ok: bool, message: str = "") -> None:
