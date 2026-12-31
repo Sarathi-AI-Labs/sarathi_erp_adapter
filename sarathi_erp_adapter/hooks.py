@@ -48,6 +48,7 @@ add_to_apps_screen = [
 boot_session = [
 	"sarathi_erp_adapter.notices.boot_session",
 	"sarathi_erp_adapter.modules_state.hide_from_boot",
+	"sarathi_erp_adapter.hr_only.hide_from_boot",
 ]
 update_website_context = [
 	"sarathi_erp_adapter.notices.update_website_context",
@@ -67,6 +68,8 @@ extend_doctype_class = {
 	"Sales Invoice": "sarathi_erp_adapter.extensions.command_marker.SarathiCommandMarkerMixin",
 	"Purchase Order": "sarathi_erp_adapter.extensions.command_marker.SarathiCommandMarkerMixin",
 	"Work Order": "sarathi_erp_adapter.extensions.command_marker.SarathiCommandMarkerMixin",
+	"Report": "sarathi_erp_adapter.extensions.report_lock.SarathiReportLockMixin",
+	"User": "sarathi_erp_adapter.extensions.menu_lock.SarathiMenuLockMixin",
 }
 # The outbox (P4-01): one event row per change, in the same transaction as the document.
 doc_events = {

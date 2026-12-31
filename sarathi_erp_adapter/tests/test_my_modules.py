@@ -80,6 +80,12 @@ class TestMyModules(IntegrationTestCase):
 		with self.assertRaisesRegex(frappe.ValidationError, "Customer Support"):
 			mm.request_change("telephony", "Remove")
 
+	def test_what_the_plan_is_made_of_cannot_be_asked_off(self):
+		with patch.dict(frappe.conf, {"sarathi_plan": "hr"}):
+			with self.assertRaisesRegex(frappe.ValidationError, "Frappe HR"):
+				mm.request_change("hr_payroll", "Remove")
+		self.assertEqual(frappe.db.count(mm.DOCTYPE), 0)
+
 	def test_one_change_at_a_time(self):
 		mm.request_change("hr_payroll", "Remove", self.later())
 		with self.assertRaises(frappe.ValidationError):

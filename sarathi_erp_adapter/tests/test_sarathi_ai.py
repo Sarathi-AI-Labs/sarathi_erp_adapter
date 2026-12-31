@@ -12,6 +12,7 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, getdate, nowdate
 
 from sarathi_erp_adapter import capabilities, core_auth, sarathi_ai
+from sarathi_erp_adapter.tests.on_plan import needs_books
 from sarathi_erp_adapter.tests.test_assistant import Reply, claims_of
 from sarathi_erp_adapter.tests.test_core_auth import make_user, pair
 
@@ -131,6 +132,7 @@ class TestSarathiAI(IntegrationTestCase):
 
 	# the suggestions
 
+	@needs_books
 	def test_the_suggestions_come_from_core_with_a_token_naming_the_person(self):
 		self.as_buyer()
 		with mock.patch.object(sarathi_ai.requests, "get", return_value=answer(suggestion())) as get:
@@ -147,6 +149,7 @@ class TestSarathiAI(IntegrationTestCase):
 		self.assertNotIn("internal", out)
 		self.assertNotIn("history_weeks", row)
 
+	@needs_books
 	def test_an_item_the_person_may_not_open_is_left_out(self):
 		frappe.get_doc(
 			{
@@ -181,6 +184,7 @@ class TestSarathiAI(IntegrationTestCase):
 
 	# the draft order
 
+	@needs_books
 	def test_the_button_makes_one_draft_in_the_stock_unit_as_the_person(self):
 		self.as_buyer()
 		made = sarathi_ai.make_draft_order(ITEM, 350, add_days(nowdate(), 7))
@@ -196,12 +200,14 @@ class TestSarathiAI(IntegrationTestCase):
 			(row,) = sarathi_ai.reorder_suggestions()["suggestions"]
 		self.assertEqual(row["draft"], made["name"])
 
+	@needs_books
 	def test_a_date_that_has_passed_becomes_today(self):
 		self.as_buyer()
 		made = sarathi_ai.make_draft_order(ITEM, 5, add_days(nowdate(), -3))
 		order = frappe.get_doc("Purchase Order", made["name"])
 		self.assertEqual(getdate(order.items[0].schedule_date), getdate())
 
+	@needs_books
 	def test_an_item_without_a_supplier_asks_for_one(self):
 		self.as_buyer()
 		with self.assertRaisesRegex(frappe.ValidationError, "Choose a supplier"):
@@ -209,6 +215,7 @@ class TestSarathiAI(IntegrationTestCase):
 		made = sarathi_ai.make_draft_order(BARE, 5, supplier=SUPPLIER)
 		self.assertEqual(frappe.db.get_value("Purchase Order", made["name"], "supplier"), SUPPLIER)
 
+	@needs_books
 	def test_bad_quantities_and_people_who_may_not_buy_are_refused(self):
 		self.as_buyer()
 		for bad in (0, -1, float("nan"), float("inf")):
