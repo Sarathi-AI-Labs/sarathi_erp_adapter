@@ -64,12 +64,32 @@ class TestPlanDefinitions(IntegrationTestCase):
 		"""Story P5-14 (architecture section 4.4, decision P5-10): CRM, Helpdesk and Team Chat are add-ons that need a suite server."""
 		from sarathi_erp_adapter import plans
 
-		self.assertEqual(plans.SUITE_ADDONS, ("crm", "helpdesk", "raven"))
+		self.assertEqual(plans.SUITE_ADDONS, ("crm", "helpdesk", "raven", "telephony"))
 		self.assertEqual(plans.ADDONS["crm"].app, "crm")
 		self.assertEqual(plans.ADDONS["helpdesk"].app, "helpdesk")
 		self.assertEqual(plans.ADDONS["raven"].app, "raven")
 		self.assertEqual(plans.ADDONS["hr_payroll"].app, "hrms")
-		self.assertEqual(plans.SUITE_ONLY_APPS, ("crm", "helpdesk", "raven", "sarathi_agpl_adapter"))
+		self.assertEqual(plans.ADDONS["telephony"].app, "telephony")
+		self.assertEqual(
+			plans.SUITE_ONLY_APPS, ("crm", "helpdesk", "raven", "telephony", "sarathi_agpl_adapter")
+		)
+
+	def test_calling_can_be_chosen_without_customer_support(self):
+		"""Story P9-04."""
+		from sarathi_erp_adapter import plans
+
+		self.assertEqual(plans.apps_for("lite", ["telephony"])[-2:], ["telephony", "sarathi_agpl_adapter"])
+		self.assertNotIn("helpdesk", plans.apps_for("lite", ["telephony"]))
+		self.assertTrue(plans.needs_suite(["telephony"]))
+		# Customer Support needs Calling, so Calling is installed before it
+		both = plans.apps_for("lite", ["helpdesk", "telephony"])
+		self.assertLess(both.index("telephony"), both.index("helpdesk"))
+
+	def test_calling_hides_nothing(self):
+		"""A site that has Calling because of Customer Support may not have it in its add-ons: nothing of it may be hidden there."""
+		from sarathi_erp_adapter import plans
+
+		self.assertEqual(plans.ADDONS["telephony"].modules, ())
 
 	def test_a_suite_add_on_also_installs_the_agpl_adapter_after_its_apps(self):
 		from sarathi_erp_adapter import plans
@@ -106,7 +126,7 @@ class TestPlanDefinitions(IntegrationTestCase):
 		with self.assertRaises(ValueError):
 			plans.apps_for("enterprise", [])
 		with self.assertRaises(ValueError):
-			plans.apps_for("lite", ["telephony"])
+			plans.apps_for("lite", ["made_up"])
 
 	def test_the_definitions_need_no_frappe_import(self):
 		"""The platform repo reads this file to keep its own plan table identical."""
