@@ -93,6 +93,10 @@ doc_events = {
 	# Employees under 18 need a recorded guardian consent (DPDP Act s.9; P7-07).
 	"Employee": {"validate": "sarathi_erp_adapter.minors.validate"},
 	"Version": {"on_trash": "sarathi_erp_adapter.audit_trail.refuse_version_delete"},
+	# Two-step login stays on on the admin site of a server with several clients (P9-10); nothing happens on other sites.
+	"System Settings": {"validate": "sarathi_erp_adapter.clients_admin.keep_settings"},
+	"Role": {"validate": "sarathi_erp_adapter.clients_admin.keep_role"},
+	"Email Account": {"on_update": "sarathi_erp_adapter.clients_admin.apply"},
 }
 
 # Removed modules (P8-05)
