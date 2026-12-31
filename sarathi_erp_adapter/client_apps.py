@@ -25,7 +25,9 @@ def _is_owner() -> bool:
 
 def _only_here() -> None:
 	if not modules_state.hosted():
-		frappe.throw(_("This page is only for clients on a server of Sarathi. Use My Modules."), frappe.PermissionError)
+		frappe.throw(
+			_("This page is only for clients on a server of Sarathi. Use My Modules."), frappe.PermissionError
+		)
 
 
 def _tiles() -> dict[str, str]:
@@ -45,12 +47,21 @@ def overview() -> list[dict]:
 	owner, tiles, states = _is_owner(), _tiles(), modules_state.states()
 	apps = []
 	if "erpnext" in tiles and not hr_only.active():
-		apps.append({"key": "erpnext", "label": _("ERPNext with GST"), "state": "open", "route": tiles["erpnext"]})
+		apps.append(
+			{"key": "erpnext", "label": _("ERPNext with GST"), "state": "open", "route": tiles["erpnext"]}
+		)
 	asked = {r.module for r in _requests()} if owner else set()
 	for key, module in modules_state.MODULES.items():
 		if states[key] == modules_state.ON:
 			if owner or module.app in tiles:
-				apps.append({"key": key, "label": _(module.label), "state": "open", "route": tiles.get(module.app, "")})
+				apps.append(
+					{
+						"key": key,
+						"label": _(module.label),
+						"state": "open",
+						"route": tiles.get(module.app, ""),
+					}
+				)
 		elif owner:
 			state = "asked" if key in asked else "locked"
 			apps.append({"key": key, "label": _(module.label), "state": state, "route": ""})
@@ -108,7 +119,9 @@ def answered(name: str, ok: bool, message: str = "") -> None:
 	message = str(message or "")[:500]
 	doc.db_set({"status": DONE if ok else DECLINED, "message": message})
 	label = _(modules_state.MODULES[doc.module].label)
-	my_modules.tell(doc, _("{0} is on").format(label) if ok else _("Sarathi has not added {0}").format(label), message)
+	my_modules.tell(
+		doc, _("{0} is on").format(label) if ok else _("Sarathi has not added {0}").format(label), message
+	)
 
 
 # The desk
@@ -126,7 +139,13 @@ def boot_session(bootinfo) -> None:
 
 
 # My Modules and Updates, and the records behind them
-SELF_SERVICE = {"my-modules", "sarathi-updates", "Sarathi Update", "Sarathi Blocked Day", "Sarathi Module Request"}
+SELF_SERVICE = {
+	"my-modules",
+	"sarathi-updates",
+	"Sarathi Update",
+	"Sarathi Blocked Day",
+	"Sarathi Module Request",
+}
 
 
 def _leave_out(bootinfo, names: set[str]) -> None:

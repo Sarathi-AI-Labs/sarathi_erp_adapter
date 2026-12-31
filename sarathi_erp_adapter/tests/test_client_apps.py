@@ -41,8 +41,14 @@ class Hosted(IntegrationTestCase):
 class TestTheAppsPage(Hosted):
 	def test_the_owner_sees_open_and_locked_apps(self):
 		found = self.states_now()
-		self.assertEqual({k: found[k] for k in ("hr_payroll", "helpdesk", "telephony")}, dict.fromkeys(("hr_payroll", "helpdesk", "telephony"), "open"))
-		self.assertEqual({k: found[k] for k in ("whatsapp", "crm", "raven")}, dict.fromkeys(("whatsapp", "crm", "raven"), "locked"))
+		self.assertEqual(
+			{k: found[k] for k in ("hr_payroll", "helpdesk", "telephony")},
+			dict.fromkeys(("hr_payroll", "helpdesk", "telephony"), "open"),
+		)
+		self.assertEqual(
+			{k: found[k] for k in ("whatsapp", "crm", "raven")},
+			dict.fromkeys(("whatsapp", "crm", "raven"), "locked"),
+		)
 		self.assertFalse([a for a in ca.overview() if a["state"] != "open" and a["route"]])
 
 	def test_a_staff_member_never_receives_the_name_of_a_locked_app(self):
@@ -107,7 +113,9 @@ class TestTheAppsPage(Hosted):
 			ca.answered(name, ok, "Calls are not in your contract")
 			ca.answered(name, ok, "again")
 			self.assertEqual(frappe.db.get_value(mm.DOCTYPE, name, "status"), status)
-			notes = frappe.get_all("Notification Log", {"for_user": OWNER, "document_name": name}, ["subject", "email_content"])
+			notes = frappe.get_all(
+				"Notification Log", {"for_user": OWNER, "document_name": name}, ["subject", "email_content"]
+			)
 			self.assertEqual(len(notes), 1)
 			self.assertIn("Sales CRM", notes[0].subject)
 			self.assertIn("Calls are not in your contract", notes[0].email_content)
@@ -169,7 +177,6 @@ class TestAClientChangesNothing(Hosted):
 		self.assertEqual(rows["/desk/sarathi-apps"], "frappe.boot.sarathi_hosted")
 		self.assertFalse(mm.apply())  # nothing to change the second time
 
-
 	def test_the_side_menu_and_search_offer_only_the_pages_that_work_here(self):
 		def offered():
 			from frappe.boot import get_bootinfo
@@ -217,7 +224,12 @@ class TestALockedAppIsShut(FrappeAPITestCase):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
-		user(EVERYBODY, *frappe.get_all("Role", {"disabled": 0, "name": ("not in", ("Administrator", "Guest", "All"))}, pluck="name"))
+		user(
+			EVERYBODY,
+			*frappe.get_all(
+				"Role", {"disabled": 0, "name": ("not in", ("Administrator", "Guest", "All"))}, pluck="name"
+			),
+		)
 		person = frappe.get_doc("User", EVERYBODY)
 		person.api_key, secret = frappe.generate_hash(length=15), frappe.generate_hash(length=15)
 		person.api_secret = secret
@@ -235,26 +247,34 @@ class TestALockedAppIsShut(FrappeAPITestCase):
 		doctype, method, address = WAYS[key]
 		with self.subTest(app=key, state=ms.states()[key]):
 			listed = self.ask(self.resource(doctype))
-			self.assertTrue(listed.status_code >= 400 or listed.json["data"] == [], listed.get_data(as_text=True)[:300])
+			self.assertTrue(
+				listed.status_code >= 400 or listed.json["data"] == [], listed.get_data(as_text=True)[:300]
+			)
 			for how in (
 				self.ask(self.resource(doctype, self.record.get(key, "anything"))),
 				self.ask(self.method(method)),
 				self.ask(self.method("frappe.desk.form.load.getdoctype"), doctype=doctype)
 				if ms.states()[key] == ms.NEVER
-				else self.ask(self.method("frappe.client.get"), doctype=doctype, name=self.record.get(key, "anything")),
+				else self.ask(
+					self.method("frappe.client.get"), doctype=doctype, name=self.record.get(key, "anything")
+				),
 			):
 				self.assertGreaterEqual(how.status_code, 400, how.get_data(as_text=True)[:300])
 			for name in self.reports.get(key, ()):
 				ran = self.ask(self.method("frappe.desk.query_report.run"), report_name=name)
 				self.assertGreaterEqual(ran.status_code, 400, name)
 			found = self.ask(self.method("frappe.desk.search.search_link"), doctype=doctype, txt="")
-			self.assertTrue(found.status_code >= 400 or not found.json["message"], found.get_data(as_text=True)[:300])
+			self.assertTrue(
+				found.status_code >= 400 or not found.json["message"], found.get_data(as_text=True)[:300]
+			)
 			if address:
 				self.assertTrue(mm.SwitchedOffPage(address).can_render())
 
 	def test_each_app_never_added_and_switched_off(self):
 		self.record, self.reports = {}, {}
-		frappe.conf["sarathi_hosted"] = 1  # not patch.dict: at its end the list of removed modules would be the old one
+		frappe.conf["sarathi_hosted"] = (
+			1  # not patch.dict: at its end the list of removed modules would be the old one
+		)
 		self.addCleanup(frappe.conf.pop, "sarathi_hosted", None)
 		for key in ms.MODULES:
 			if ms.states()[key] == ms.NEVER:
@@ -262,7 +282,11 @@ class TestALockedAppIsShut(FrappeAPITestCase):
 		on = [k for k, s in ms.states().items() if s == ms.ON and not ms.plan_made_of(k)]
 		for key in sorted(on, key=lambda k: k == "telephony"):  # Customer Support before Calling
 			doctype = WAYS[key][0]
-			self.assertLess(self.ask(self.method(WAYS[key][1])).status_code, 400, f"{key}: the method must work while it is on")
+			self.assertLess(
+				self.ask(self.method(WAYS[key][1])).status_code,
+				400,
+				f"{key}: the method must work while it is on",
+			)
 			self.record[key] = self.a_record_of(doctype)
 			self.reports[key] = [self.a_report_on(doctype)]
 			if key != "raven":  # there, only the members of a channel read its messages

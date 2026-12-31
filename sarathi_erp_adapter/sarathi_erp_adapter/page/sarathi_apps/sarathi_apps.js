@@ -74,7 +74,9 @@ frappe.pages["sarathi-apps"].on_page_load = function (wrapper) {
 	}
 
 	const load = () =>
-		frappe.call({ method: method + "overview", type: "GET" }).then((r) => draw(r.message || []));
+		frappe
+			.call({ method: method + "overview", type: "GET" })
+			.then((r) => draw(r.message || []));
 	wrapper.refresh_apps = load;
 };
 
