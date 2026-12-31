@@ -2,7 +2,7 @@
  "doctype": "Page",
  "name": "sarathi-assistant",
  "page_name": "sarathi-assistant",
- "title": "Sarathi Assistant",
+ "title": "Ask Sarathi AI",
  "module": "Sarathi ERP Adapter",
  "standard": "Yes",
  "icon": "es-line-chat",
@@ -12,7 +12,7 @@
   }
  ],
  "system_page": 0,
- "modified": "2026-12-19 12:00:00.000000",
+ "modified": "2026-12-31 12:00:00.000000",
  "creation": "2026-12-19 12:00:00.000000",
  "owner": "Administrator",
  "modified_by": "Administrator",

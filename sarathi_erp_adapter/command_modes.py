@@ -175,6 +175,18 @@ def _supplier_for(item_code: str, named: str | None) -> str:
 	return row[0][0]
 
 
+def order_line(item_code: str, quantity: float, required_by) -> dict:
+	"""A Purchase Order line in the item's STOCK unit. Suggested quantities are in that unit; without naming it ERPNext takes the item's
+	purchase unit, and 400 pieces would become 400 boxes."""
+	return {
+		"item_code": item_code,
+		"qty": quantity,
+		"schedule_date": required_by,
+		"uom": frappe.db.get_value("Item", item_code, "stock_uom"),
+		"conversion_factor": 1,
+	}
+
+
 def propose_purchase_order(raw: dict, claims: dict) -> dict:
 	"""purchase_order.propose v1: a draft Purchase Order for the item and quantity, assigned to the approver (a Purchase Manager)."""
 	p = raw["payload"]
@@ -198,7 +210,7 @@ def propose_purchase_order(raw: dict, claims: dict) -> dict:
 			if p.get("warehouse") and frappe.db.exists("Warehouse", p.get("warehouse"))
 			else None
 		)
-		line = {"item_code": item_code, "qty": quantity, "schedule_date": required_by}
+		line = order_line(item_code, quantity, required_by)
 		if warehouse:
 			line["warehouse"] = warehouse
 		po = frappe.get_doc(

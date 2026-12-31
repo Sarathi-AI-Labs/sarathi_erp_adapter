@@ -25,7 +25,11 @@ ROLE_CAPABILITIES: dict[str, tuple[str, ...]] = {
 	"Manufacturing User": ("planning:read",),
 	"Desk User": ("agents:read",),  # the Sarathi Assistant: it answers only from records the user may see
 	"Sales Manager": ("analytics:read",),
-	"Purchase Manager": ("analytics:read",),
+	"Purchase Manager": (
+		"forecasting:read",
+		"analytics:read",
+		TENANT_WIDE,
+	),  # the Reorder screen (P8-25): they decide what the company buys
 }
 
 SYSTEM_USER = "sarathi-adapter"

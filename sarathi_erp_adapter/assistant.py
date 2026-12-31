@@ -31,7 +31,7 @@ def ask(question) -> dict:
 		frappe.throw(_("Sarathi Core is not connected on this site."), frappe.ValidationError)
 	caps = capabilities.derive(frappe.get_roles(user), core_auth._restricted(user))
 	if "agents:read" not in caps:
-		frappe.throw(_("You may not use the Sarathi Assistant."), frappe.PermissionError)
+		frappe.throw(_("You may not use Sarathi AI."), frappe.PermissionError)
 	token = core_auth._sign(user, caps)
 	try:
 		reply = requests.post(
@@ -41,15 +41,13 @@ def ask(question) -> dict:
 			timeout=TIMEOUT_SECONDS,
 		)
 	except requests.RequestException:
-		frappe.throw(
-			_("The Sarathi Assistant could not be reached. Try again in a moment."), frappe.ValidationError
-		)
+		frappe.throw(_("Sarathi AI could not be reached. Try again in a moment."), frappe.ValidationError)
 	if reply.status_code != 200:
 		frappe.throw(
-			_("The Sarathi Assistant could not answer ({0}).").format(reply.status_code),
+			_("Sarathi AI could not answer ({0}).").format(reply.status_code),
 			frappe.ValidationError,
 		)
 	body = reply.json()
 	if not isinstance(body, dict):
-		frappe.throw(_("The Sarathi Assistant sent an answer this page cannot read."), frappe.ValidationError)
+		frappe.throw(_("Sarathi AI sent an answer this page cannot read."), frappe.ValidationError)
 	return {key: body.get(key) for key in ANSWER_FIELDS}

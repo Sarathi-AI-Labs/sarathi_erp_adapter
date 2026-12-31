@@ -16,13 +16,14 @@ from sarathi_erp_adapter.tests.test_command_modes import settings
 from sarathi_erp_adapter.tests.test_core_auth import make_user, pair, purge_fixtures
 
 ITEM, ITEM2, SUPPLIER = "P507-ITEM", "P507-ITEM2", "P507-SUPPLIER"
+BOXED = "P825-BOXED"  # stocked in pieces, bought in boxes
 
 
 def purge_orders():
 	"""The drafts these tests make are committed by the assignment, so a rollback cannot take them back."""
 	frappe.set_user("Administrator")
 	for name in frappe.db.sql_list(
-		"SELECT DISTINCT parent FROM `tabPurchase Order Item` WHERE item_code IN %s", ((ITEM, ITEM2),)
+		"SELECT DISTINCT parent FROM `tabPurchase Order Item` WHERE item_code IN %s", ((ITEM, ITEM2, BOXED),)
 	):
 		doc = frappe.get_doc("Purchase Order", name)
 		if doc.docstatus == 1:
@@ -145,6 +146,19 @@ class TestPurchaseOrderCommand(IntegrationTestCase):
 			)
 		)
 		self.assertEqual(frappe.session.user, "Administrator")  # the session is put back
+
+	def test_the_quantity_is_in_the_stock_unit_also_for_an_item_bought_in_boxes(self):
+		"""Core counts pieces. Without naming the unit ERPNext takes the item's purchase unit, and 120 pieces become 120 boxes (P8-25)."""
+		make_item(BOXED, SUPPLIER)
+		if not frappe.db.exists("UOM", "Box"):
+			frappe.get_doc({"doctype": "UOM", "uom_name": "Box"}).insert()
+		item = frappe.get_doc("Item", BOXED)
+		item.purchase_uom = "Box"
+		item.set("uoms", [{"uom": "Nos", "conversion_factor": 1}, {"uom": "Box", "conversion_factor": 12}])
+		item.save()
+		out = self.run_command(cmd(BOXED, supplier=SUPPLIER))
+		line = frappe.get_doc("Purchase Order", out["document_name"]).items[0]
+		self.assertEqual((line.uom, line.qty, line.stock_qty), ("Nos", 120, 120))
 
 	def test_a_draft_made_by_core_carries_its_command_marker(self):
 		raw = cmd(supplier=SUPPLIER)

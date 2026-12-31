@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Sarathi AI">
+  <rect width="64" height="64" rx="14" fill="#0b2231"/>
+  <path d="M28 14c2 12 6 16 18 18-12 2-16 6-18 18-2-12-6-16-18-18 12-2 16-6 18-18z" fill="#f87103"/>
+  <path d="M48 11c1 5 3 7 8 8-5 1-7 3-8 8-1-5-3-7-8-8 5-1 7-3 8-8z" fill="#07b6d5"/>
+</svg>
