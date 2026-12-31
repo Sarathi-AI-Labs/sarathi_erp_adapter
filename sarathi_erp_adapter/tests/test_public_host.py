@@ -24,8 +24,10 @@ class TestPublicHost(UnitTestCase):
 			EnvironBuilder(path="/login", base_url=f"http://{host}", headers=headers).get_environ()
 		)
 		conf = frappe._dict({**frappe.local.conf, "host_name": host_name})
-		before = getattr(frappe.local, "request", None)
-		self.addCleanup(setattr, frappe.local, "request", before)
+		if hasattr(frappe.local, "request"):
+			self.addCleanup(setattr, frappe.local, "request", frappe.local.request)
+		else:  # Frappe asks whether there is one, so none must stay none for the tests after this one
+			self.addCleanup(delattr, frappe.local, "request")
 		frappe.local.request = request
 		with patch.object(frappe.local, "conf", conf):
 			public_host.use_public_host()
