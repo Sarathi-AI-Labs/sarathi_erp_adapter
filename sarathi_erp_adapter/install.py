@@ -49,4 +49,7 @@ def after_install() -> None:
 
 
 def after_migrate() -> None:
+	from sarathi_erp_adapter import customer_file
+
 	setup()
+	customer_file.after_migrate()  # this customer's own changes, on top of the product's (P10-06)
