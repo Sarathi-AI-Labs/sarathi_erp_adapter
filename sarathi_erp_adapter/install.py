@@ -20,12 +20,14 @@ def setup() -> None:
 		privacy,
 		roles,
 		service_user,
+		teams,
 	)
 
 	branding.apply()
 	custom_fields.apply()
 	roles.apply()
 	service_user.apply()  # needs the role above (P4-12)
+	teams.apply()  # what the team roles above may read (P10-03)
 	plans.apply()
 	print_settings.apply()
 	my_modules.apply()  # the entry in the user menu (P8-06)
