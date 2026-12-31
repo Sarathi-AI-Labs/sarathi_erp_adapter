@@ -35,9 +35,14 @@ class TestMyModules(IntegrationTestCase):
 		user(OTHER, "System Manager")
 		frappe.db.delete(mm.DOCTYPE)
 		self.states = dict(STATES)
-		p = patch.object(ms, "states", side_effect=lambda: dict(self.states))
-		p.start()
-		self.addCleanup(p.stop)
+		for p in (
+			patch.object(ms, "states", side_effect=lambda: dict(self.states)),
+			patch.dict(
+				frappe.conf, {"sarathi_plan": "manufacturing"}
+			),  # on Frappe HR, HR cannot be asked off
+		):
+			p.start()
+			self.addCleanup(p.stop)
 		frappe.set_user(OWNER)
 		self.addCleanup(frappe.set_user, "Administrator")
 
