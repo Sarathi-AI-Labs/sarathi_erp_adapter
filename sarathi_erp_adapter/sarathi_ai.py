@@ -101,7 +101,7 @@ def _add_names_and_drafts(rows: list[dict]) -> list[dict]:
 			"Item",
 			filters={"name": ["in", codes]},
 			fields=["name", "item_name", "stock_uom"],
-			limit_page_length=len(codes),
+			limit=len(codes),
 		)
 	}
 	drafts = _drafts(codes)
@@ -135,7 +135,7 @@ def _drafts(codes: list[str]) -> dict[str, str]:
 			"Purchase Order",
 			filters={"name": ["in", names]},
 			pluck="name",
-			limit_page_length=len(names),
+			limit=len(names),
 		)
 	)
 	return {line.item_code: line.parent for line in lines if line.parent in readable}

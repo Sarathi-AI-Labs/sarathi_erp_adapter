@@ -7,7 +7,7 @@ frappe.pages["sarathi-ai"].on_page_load = function (wrapper) {
 		title: __("Sarathi AI"),
 		single_column: true,
 	});
-	const $body = $(`<div class="sarathi-ai" style="padding: 8px 0">
+	const $body = $(`<div class="sarathi-ai" style="padding: 8px 16px">
 		<div class="btn-group" role="group" aria-label="${__(
 			"Screens"
 		)}" style="margin-bottom: 16px"></div>
@@ -172,10 +172,12 @@ function draw_reorder($screen) {
 		const rows = out.suggestions;
 		const said = [
 			rows.length
-				? __("{0} items to order for the next {1} weeks.", [
-						rows.length,
-						out.horizon_weeks,
-				  ])
+				? rows.length === 1
+					? __("1 item to order for the next {0} weeks.", [out.horizon_weeks])
+					: __("{0} items to order for the next {1} weeks.", [
+							rows.length,
+							out.horizon_weeks,
+					  ])
 				: out.items
 				? __("Nothing needs ordering now.")
 				: __("There are no deliveries to customers to learn from yet."),

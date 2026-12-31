@@ -77,6 +77,10 @@ class TestSarathiAI(IntegrationTestCase):
 						"item_defaults": [{"company": company, "default_supplier": supplier}],
 					}
 				).insert()
+		for name in frappe.get_all(
+			"Purchase Order Item", {"item_code": ["in", (ITEM, BARE)]}, pluck="parent", distinct=True
+		):  # the tests of a class share one transaction
+			frappe.delete_doc("Purchase Order", name, force=True)
 		make_user(BUYER, ["Purchase Manager", "Purchase User"])
 		make_user(CLERK, ["Stock User"])
 
@@ -207,9 +211,11 @@ class TestSarathiAI(IntegrationTestCase):
 
 	def test_bad_quantities_and_people_who_may_not_buy_are_refused(self):
 		self.as_buyer()
-		for bad in (0, -1, "abc", float("nan"), float("inf")):
+		for bad in (0, -1, float("nan"), float("inf")):
 			with self.assertRaises(frappe.ValidationError):
 				sarathi_ai.make_draft_order(ITEM, bad)
+		with self.assertRaises(TypeError):  # Frappe checks the declared type of a whitelisted method
+			sarathi_ai.make_draft_order(ITEM, "abc")
 		frappe.set_user(CLERK)
 		with self.assertRaises(frappe.PermissionError):
 			sarathi_ai.make_draft_order(ITEM, 5)
