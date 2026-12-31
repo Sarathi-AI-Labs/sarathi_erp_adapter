@@ -104,7 +104,10 @@ scheduler_events = {
 before_job = ["sarathi_erp_adapter.chromium_guard.sweep"]
 
 # Styles are parsed by several threads at once without failing each other (P8-02, css_guard.py).
-before_request = ["sarathi_erp_adapter.css_guard.log_instead_of_raise"]
+before_request = [
+	"sarathi_erp_adapter.public_host.use_public_host",  # first: whatever runs after it sees the public address (P9-19)
+	"sarathi_erp_adapter.css_guard.log_instead_of_raise",
+]
 
 # One Chromium PDF at a time per web process: Frappe's generator races between threads (issue 153, pdf_guard.py).
 override_whitelisted_methods = {
