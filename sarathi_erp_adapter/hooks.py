@@ -121,6 +121,7 @@ before_job = ["sarathi_erp_adapter.chromium_guard.sweep"]
 # Styles are parsed by several threads at once without failing each other (P8-02, css_guard.py).
 before_request = [
 	"sarathi_erp_adapter.public_host.use_public_host",  # first: whatever runs after it sees the public address (P9-19)
+	"sarathi_erp_adapter.suspension.refuse",  # P9-08
 	"sarathi_erp_adapter.css_guard.log_instead_of_raise",
 ]
 
