@@ -7,7 +7,10 @@ frappe.pages["sarathi-apps"].on_page_load = function (wrapper) {
 		single_column: true,
 	});
 	const $body = $(`<div class="sarathi-apps"></div>`).appendTo(page.main);
+	const $people = $(`<div class="sarathi-apps sarathi-people"></div>`).appendTo(page.main);
 	const method = "sarathi_erp_adapter.client_apps.";
+	const staff = "sarathi_erp_adapter.staff_apps.";
+	const is_owner = frappe.user_roles.includes("Sarathi Account Owner");
 
 	function card(app) {
 		const words = {
@@ -73,10 +76,103 @@ frappe.pages["sarathi-apps"].on_page_load = function (wrapper) {
 		$("<ul>").append(locked.map(card)).appendTo($body);
 	}
 
+	// Who uses which app (story P9-09). A tick is saved at once.
+	const notes = {
+		hr_payroll: __("HR work: this person sees the records of all employees."),
+		crm: __("The same role opens selling in ERPNext."),
+		helpdesk: __("This person can be given customers' tickets."),
+	};
+
+	function tick(person, app) {
+		const now = person.apps[app.key];
+		const $label = $(`<label><input type="checkbox"><span></span></label>`);
+		$label.find("span").text(app.label);
+		const $box = $label
+			.find("input")
+			.prop({ checked: now.on, disabled: Boolean(now.because) })
+			.attr("aria-label", __("{0} for {1}", [app.label, person.name]))
+			.on("change", () => save(person, app, $box));
+		if (now.because) {
+			$(`<small></small>`)
+				.text(__("because of the role {0}", [__(now.because)]))
+				.appendTo($label);
+		}
+		return $label;
+	}
+
+	function save(person, app, $box) {
+		const on = $box.prop("checked");
+		const undo = () => $box.prop({ checked: !on, disabled: false });
+		const send = () => {
+			$box.prop("disabled", true);
+			frappe
+				.call({
+					method: staff + "set_app",
+					type: "POST",
+					args: { user: person.user, key: app.key, on: on ? 1 : 0 },
+				})
+				.then(() => {
+					$box.prop("disabled", false);
+					frappe.show_alert({
+						message: on
+							? __("{0} can use {1}.", [person.name, app.label].map(frappe.utils.escape_html))
+							: __("{0} can no longer use {1}.", [person.name, app.label].map(frappe.utils.escape_html)),
+						indicator: "green",
+					});
+				}, undo);
+		};
+		if (on || app.key !== "crm") return send();
+		frappe.confirm(
+			__("Take Sales CRM away from {0}? The same role opens selling in ERPNext, so that ends too.", [
+				frappe.utils.escape_html(person.name),
+			]),
+			send,
+			undo
+		);
+	}
+
+	function draw_people(people, apps) {
+		$people.empty();
+		const given = apps.filter((a) => people.some((p) => p.apps[a.key]));
+		$("<h2>").text(__("Who uses which app")).appendTo($people);
+		$(`<p class="text-muted"></p>`)
+			.text(
+				given.length
+					? __("Tick the apps that each person may use.")
+					: __("None of your apps is given person by person.")
+			)
+			.appendTo($people);
+		given.forEach((a) => {
+			if (notes[a.key]) $(`<p class="text-muted note"></p>`).text(`${a.label}: ${notes[a.key]}`).appendTo($people);
+		});
+		$(`<p class="text-muted note"></p>`)
+			.text(__("What a person may do in ERPNext itself is set in their user settings: open the name."))
+			.appendTo($people);
+		$("<ul>")
+			.append(
+				people.map((p) =>
+					$(`<li class="sarathi-person"><a></a><div class="ticks"></div></li>`)
+						.find("a")
+						.attr("href", `/desk/user/${encodeURIComponent(p.user)}`)
+						.text(p.name)
+						.end()
+						.find(".ticks")
+						.append(given.map((a) => tick(p, a)))
+						.end()
+				)
+			)
+			.appendTo($people);
+	}
+
 	const load = () =>
-		frappe
-			.call({ method: method + "overview", type: "GET" })
-			.then((r) => draw(r.message || []));
+		frappe.call({ method: method + "overview", type: "GET" }).then((r) => {
+			const apps = r.message || [];
+			draw(apps);
+			if (!is_owner) return;
+			return frappe
+				.call({ method: staff + "people", type: "GET" })
+				.then((s) => draw_people(s.message || [], apps));
+		});
 	wrapper.refresh_apps = load;
 };
 
