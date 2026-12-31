@@ -12,6 +12,7 @@ from cryptography.hazmat.primitives.serialization import Encoding, NoEncryption,
 from frappe.tests import IntegrationTestCase
 
 from sarathi_erp_adapter import core_auth, core_tokens
+from sarathi_erp_adapter.tests.on_plan import needs_books
 
 
 def pair():
@@ -212,6 +213,7 @@ class TestCoreAuth(IntegrationTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			core_auth.list_records("Item", filters={"bogus": 1})
 
+	@needs_books
 	def test_fetch_as_user_hides_another_companys_invoices(self):
 		# two companies, one invoice each (inserted as drafts: permissions, not accounting, are under test)
 		frappe.set_user("Administrator")

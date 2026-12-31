@@ -8,6 +8,7 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from sarathi_erp_adapter import modules_state as ms
+from sarathi_erp_adapter.tests.on_plan import needs_books
 
 BASE = ["frappe", "erpnext", "india_compliance", "whatsapp", "sarathi_erp_adapter"]
 AGPL = "sarathi_agpl_adapter"
@@ -90,6 +91,7 @@ class TestWhichApps(unittest.TestCase):
 
 
 @unittest.skipUnless("hrms" in frappe.get_installed_apps(), "needs a site with HRMS")
+@needs_books
 class TestHrOffAndOn(IntegrationTestCase):
 	JOB = "hrms.hr.utils.allocate_earned_leaves"
 

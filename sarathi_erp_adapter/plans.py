@@ -3,7 +3,7 @@
 
 A tenant's plan and add-ons live in its site config, set by whoever creates the tenant:
 
-    bench --site <site> set-config sarathi_plan lite            # lite or manufacturing
+    bench --site <site> set-config sarathi_plan lite            # lite, manufacturing or hr
     bench --site <site> set-config sarathi_addons '["hr_payroll"]' --parse
 
 `apply()` runs from `install.setup()` on every fresh site and every migrate. It *hides* what the tenant did not buy (the
@@ -25,6 +25,7 @@ class Plan:
 	label: str
 	apps: tuple[str, ...]
 	hidden_modules: tuple[str, ...]  # ERPNext modules this plan does not include
+	addons: tuple[str, ...] = ()  # the add-ons that belong to the plan itself
 
 
 @dataclass(frozen=True)
@@ -38,6 +39,8 @@ class Addon:
 PLANS: dict[str, Plan] = {
 	"lite": Plan("lite", "Sarathi Books", BOOKS_APPS, ("Manufacturing", "Quality Management")),
 	"manufacturing": Plan("manufacturing", "Sarathi Manufacturing", BOOKS_APPS, ()),
+	# HR and payroll only (P9-06). ERPNext is there because HRMS needs it; hr_only.py refuses the rest of it.
+	"hr": Plan("hr", "Frappe HR", BOOKS_APPS, ("Manufacturing", "Quality Management"), ("hr_payroll",)),
 }
 
 # HR and payroll is installed only for tenants who buy it (hrms), on the base image. Sales CRM (`crm`) and Customer Support
@@ -104,7 +107,7 @@ def apps_for(plan: str, addons: list[str] | tuple[str, ...] = ()) -> list[str]:
 	if unknown:
 		raise ValueError(f"unknown add-on {unknown[0]!r}; expected one of {', '.join(ADDONS)}")
 	chosen = [
-		key for key in ADDONS if key in addons
+		key for key in ADDONS if key in addons or key in PLANS[plan].addons
 	]  # the add-on table's order, whatever order they were given in
 	apps = [*PLANS[plan].apps, *(ADDONS[key].app for key in chosen)]
 	if needs_suite(chosen):
@@ -144,11 +147,14 @@ def _set_modules_hidden(modules: set[str], hidden: int) -> None:
 def apply() -> None:
 	import frappe
 
+	from sarathi_erp_adapter import hr_only
+
+	hr_only.forget()
 	plan = frappe.conf.get("sarathi_plan")
 	if plan not in PLANS:
 		return  # unset or unknown: leave the site as it is
 	# an add-on the customer removed stays hidden, although they still have it (modules_state.py)
-	enabled = set(frappe.conf.get("sarathi_addons") or []) - set(
+	enabled = {*PLANS[plan].addons, *(frappe.conf.get("sarathi_addons") or [])} - set(
 		frappe.conf.get("sarathi_removed_modules") or {}
 	)
 	hidden = set(PLANS[plan].hidden_modules)

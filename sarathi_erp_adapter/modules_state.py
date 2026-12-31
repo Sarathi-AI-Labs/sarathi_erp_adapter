@@ -16,6 +16,9 @@ from dataclasses import dataclass
 
 import frappe
 
+from sarathi_erp_adapter import hr_only
+from sarathi_erp_adapter.plans import PLANS
+
 KEY = "sarathi_removed_modules"
 AGPL_ADAPTER = "sarathi_agpl_adapter"
 ON, REMOVED, NEVER = "On", "Removed", "Never added"
@@ -121,6 +124,7 @@ def _set_installed(apps: list[str]) -> None:
 def _forget() -> None:
 	frappe.clear_cache()
 	frappe.cache.delete_value("sarathi_removed_doctypes")
+	hr_only.forget()
 	frappe.local.doc_events_hooks = None
 	frappe.local.sarathi_removed_doctypes = None
 
@@ -191,6 +195,11 @@ def take_off(key: str) -> dict:
 		return {"message": f"{MODULES[key].label} is already removed", "changed": False}
 	if state == NEVER:
 		return {"message": f"{MODULES[key].label} was never added", "changed": False}
+	plan = PLANS.get(frappe.conf.get("sarathi_plan"))
+	if plan and key in plan.addons:
+		raise ValueError(
+			f"{MODULES[key].label} cannot be removed: it is what the plan {plan.label} is made of"
+		)
 	apps = apps_to_take_off(key, before)
 	record = {"places": places(before, apps), "stopped": _stopped_jobs(apps), **_hide(apps)}
 	try:
@@ -315,26 +324,31 @@ def removed_doctypes() -> set[str]:
 	return found
 
 
+def is_blocked(doctype: str | None) -> bool:
+	"""Whether nobody on this site may use it: it is of a removed module, or an HR-only client did not buy it."""
+	return bool(removed() and doctype in removed_doctypes()) or doctype in hr_only.blocked_doctypes()
+
+
 def has_permission(doc, ptype=None, user=None, debug=False) -> bool:
-	if not removed() or doc.doctype not in removed_doctypes():
+	if not is_blocked(doc.doctype):
 		return True
 	from frappe.permissions import push_perm_check_log
 
-	push_perm_check_log(frappe._("This module is switched off"), debug=debug)
+	push_perm_check_log(frappe._("This module is switched off or not part of your plan"), debug=debug)
 	return False
 
 
 def list_condition(user=None, doctype=None) -> str:
-	return "1=0" if removed() and doctype in removed_doctypes() else ""
+	return "1=0" if is_blocked(doctype) else ""
 
 
 def hide_from_boot(bootinfo) -> None:
 	"""The desk's search offers the lists a user may read; leave out those of removed modules."""
-	if not removed():
+	if not removed() and not hr_only.active():
 		return
 	for field, value in list((bootinfo.get("user") or {}).items()):
 		if isinstance(value, list) and field.startswith(("can_", "all_read")):
-			bootinfo.user[field] = [d for d in value if d not in removed_doctypes()]
+			bootinfo.user[field] = [d for d in value if not is_blocked(d)]
 	# address -> module, for the desk's "switched off" message (public/js/switched_off.js)
 	addresses = {}
 	for key, kept in removed().items():
