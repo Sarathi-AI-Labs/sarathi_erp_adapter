@@ -78,6 +78,11 @@ doc_events = {
 		"before_rename": "sarathi_erp_adapter.dashboard_lock.refuse",
 		"on_trash": "sarathi_erp_adapter.dashboard_lock.refuse",
 	},
+	("Dashboard Chart Link", "Number Card Link", "Dashboard Chart Field", "Has Role"): {
+		"before_insert": "sarathi_erp_adapter.dashboard_lock.refuse_row",
+		"validate": "sarathi_erp_adapter.dashboard_lock.refuse_row",
+		"on_trash": "sarathi_erp_adapter.dashboard_lock.refuse_row",
+	},
 	"Sales Invoice": {
 		"on_submit": "sarathi_erp_adapter.outbox.invoice_submitted",
 		"on_cancel": "sarathi_erp_adapter.outbox.invoice_cancelled",

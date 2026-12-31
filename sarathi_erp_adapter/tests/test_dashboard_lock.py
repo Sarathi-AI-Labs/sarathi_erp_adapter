@@ -5,10 +5,9 @@ bench --site <site> run-tests --app sarathi_erp_adapter --module sarathi_erp_ada
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from sarathi_erp_adapter.dashboard_lock import BY_FRAPPE, product_change
+from sarathi_erp_adapter.dashboard_lock import BY_FRAPPE, LOCKED, product_change
 from sarathi_erp_adapter.tests.test_dashboard_access import GET, call, person, total
 
-LOCKED = ("Dashboard Chart", "Number Card", "Dashboard")
 OFFICE, MANAGER = "p10.office@example.com", "p10.manager@example.com"
 CHART = {
 	"doctype": "Dashboard Chart",
@@ -76,6 +75,52 @@ class TestDashboardLock(IntegrationTestCase):
 						frappe.delete_doc(doctype, name)
 					frappe.set_user("Administrator")
 			self.assertTrue(frappe.db.exists(doctype, name))
+
+	def test_nobody_changes_the_rows_inside_them(self):
+		"""Frappe can write one row of a record without saving the record."""
+		with product_change():
+			chart = self.new("Dashboard Chart", "row")
+			chart.append("roles", {"role": "Stock User"})
+			chart.insert()
+			card = self.new("Number Card", "row").insert()
+			board = self.new("Dashboard", "row")
+			board.append("charts", {"chart": chart.name, "width": "Half"})
+			board.append("cards", {"card": card.name})
+			board.insert()
+		for row, field, value in (
+			(board.charts[0], "width", "Full"),
+			(board.cards[0], "card", card.name),
+			(chart.roles[0], "role", "Employee"),
+		):
+			copy = {
+				key: row.get(key) for key in ("doctype", "parent", "parenttype", "parentfield", field)
+			} | {"chart": row.get("chart"), "card": row.get("card")}
+			for user in (MANAGER, "Administrator"):
+				with self.subTest(row=row.doctype, user=user):
+					with self.refused():
+						call("frappe.client.save", user, doc={**row.as_dict(), field: value})
+					with self.refused():
+						call("frappe.client.insert", user, doc=copy)
+					frappe.set_user(user)
+					with self.refused():
+						frappe.delete_doc(row.doctype, row.name)
+					frappe.set_user("Administrator")
+
+	def test_every_kind_of_row_inside_them_is_covered(self):
+		"""Fails when a new version of Frappe adds a table to these records."""
+		events = frappe.get_doc_hooks()
+		for doctype in LOCKED:
+			for table in frappe.get_meta(doctype).get_table_fields():
+				with self.subTest(doctype=doctype, table=table.options):
+					for event in ("before_insert", "validate", "on_trash"):
+						self.assertIn(
+							"sarathi_erp_adapter.dashboard_lock.refuse_row",
+							events.get(table.options, {}).get(event, []),
+						)
+
+	def test_roles_of_other_records_are_not_locked(self):
+		person(OFFICE, "Stock User", "Projects User")
+		self.assertIn("Projects User", frappe.get_roles(OFFICE))
 
 	def test_what_a_customer_already_made_keeps_working(self):
 		with product_change():

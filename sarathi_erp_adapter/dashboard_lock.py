@@ -11,6 +11,7 @@ from contextlib import contextmanager
 import frappe
 from frappe import _
 
+LOCKED = ("Dashboard Chart", "Number Card", "Dashboard")
 # Set by Frappe itself. `in_import` is not here: a person's own data import sets it too.
 BY_FRAPPE = ("in_install", "in_migrate", "in_patch", "in_uninstall", "in_setup_wizard")
 OURS = "sarathi_product_change"
@@ -34,3 +35,9 @@ def refuse(doc, method=None, *args) -> None:
 		_("Shared dashboards are changed by the Sarathi team. Please send them your request."),
 		frappe.PermissionError,
 	)
+
+
+def refuse_row(doc, method=None, *args) -> None:
+	"""The same for one row of such a record: Frappe can write a row without saving the record."""
+	if doc.get("parenttype") in LOCKED:
+		refuse(doc)
