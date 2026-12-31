@@ -66,6 +66,9 @@ ADDONS: dict[str, Addon] = {
 		),
 	),
 	"crm": Addon("crm", "Sales CRM", "crm", ("FCRM", "Lead Syncing", "Domain Enrichment")),
+	# Calling can be bought alone, and Customer Support needs it, so it comes before it. It hides nothing: a site that has Calling only
+	# because of Customer Support may not have it in its add-ons.
+	"telephony": Addon("telephony", "Calling", "telephony", ()),
 	"helpdesk": Addon("helpdesk", "Customer Support", "helpdesk", ("Helpdesk",)),
 	"raven": Addon(
 		"raven",
@@ -83,9 +86,9 @@ ADDONS: dict[str, Addon] = {
 }
 
 # The add-ons that need a suite server, and every app that exists on the suite image only.
-SUITE_ADDONS = ("crm", "helpdesk", "raven")
+SUITE_ADDONS = ("crm", "helpdesk", "raven", "telephony")
 AGPL_ADAPTER = "sarathi_agpl_adapter"
-SUITE_ONLY_APPS = ("crm", "helpdesk", "raven", AGPL_ADAPTER)
+SUITE_ONLY_APPS = ("crm", "helpdesk", "raven", "telephony", AGPL_ADAPTER)
 
 
 def needs_suite(addons: list[str] | tuple[str, ...]) -> bool:
