@@ -9,6 +9,7 @@ from datetime import datetime
 from typing import Any
 
 import frappe
+from frappe import _
 from frappe.desk.doctype.dashboard_chart import dashboard_chart
 from frappe.query_builder.functions import Date, UnixTimestamp
 
@@ -26,11 +27,7 @@ def chart_get(
 	heatmap_year: str | int | None = None,
 	refresh: bool | int | None = None,
 ):
-	asked = (
-		frappe.get_doc("Dashboard Chart", chart_name)
-		if chart_name
-		else frappe._dict(frappe.parse_json(chart))
-	)
+	asked = _asked_for(chart_name, chart)
 	if asked.type == "Heatmap" and asked.chart_type != "Group By":
 		return heatmap(asked, filters, heatmap_year)
 	return dashboard_chart.get(
@@ -47,12 +44,25 @@ def chart_get(
 	)
 
 
+def _asked_for(chart_name, chart):
+	"""The saved chart, or the one described in the request."""
+	if chart_name:
+		return frappe.get_doc("Dashboard Chart", chart_name)
+	try:
+		described = frappe.parse_json(chart or None)
+	except ValueError:
+		described = None
+	if not described or not isinstance(described, dict):
+		frappe.throw(_("Choose a chart."))
+	return frappe._dict(described)
+
+
 def heatmap(chart, filters, year) -> dict:
 	"""One figure for each day of a year, as Frappe's `get_heatmap_chart_config` gives it."""
 	doctype, parent = chart.document_type, chart.parent_document_type or None
 	frappe.has_permission(doctype, "read", parent_doctype=parent, throw=True)
 
-	filters = frappe.parse_json(filters) or frappe.parse_json(chart.filters_json) or []
+	filters = frappe.parse_json(filters or None) or frappe.parse_json(chart.filters_json or None) or []
 	if isinstance(filters, dict):
 		filters = [[doctype, field, "=", value] for field, value in filters.items()]
 	year = frappe.utils.cint(year or chart.heatmap_year) or frappe.utils.getdate().year

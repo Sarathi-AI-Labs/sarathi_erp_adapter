@@ -111,6 +111,16 @@ class TestChartsFollowAccess(DashboardCase):
 		self.assertEqual(total(call(GET, ONE, chart_name=self.chart)), 1)
 		self.assertEqual(total(call(GET, TWO, chart_name=self.chart)), 1)
 
+	def test_access_taken_away_or_given_counts_at_once(self):
+		everything = total(call(GET, STOCK, chart_name=self.chart))
+		person(STOCK, "Projects User")
+		with self.assertRaises(frappe.PermissionError):
+			call(GET, STOCK, chart_name=self.chart)
+		self.assertEqual(total(call(GET, ONE, chart_name=self.chart)), 1)
+		name = frappe.db.get_value("User Permission", {"user": ONE})
+		frappe.delete_doc("User Permission", name, ignore_permissions=True)
+		self.assertEqual(total(call(GET, ONE, chart_name=self.chart)), everything)
+
 	def test_a_special_chart_shows_no_figures_to_a_person_without_access(self):
 		for path, source in SOURCES.items():
 			if path.partition(".")[0] not in frappe.get_installed_apps():
@@ -201,3 +211,18 @@ class TestHeatmaps(DashboardCase):
 		nameless = {**self.values, "document_type": None}
 		with self.assertRaises(frappe.ValidationError):
 			call(GET, STOCK, chart=json.dumps(nameless), no_cache=1)
+
+	def test_a_request_without_a_chart_is_refused_plainly(self):
+		for args in (
+			{},
+			{"chart": ""},
+			{"chart": "{}"},
+			{"chart": "[1]"},
+			{"chart": "x"},
+			{"chart_name": ""},
+		):
+			with self.subTest(args), self.assertRaises(frappe.ValidationError):
+				call(GET, STOCK, **args)
+
+	def test_empty_filters_mean_the_charts_own(self):
+		self.assertEqual(self.days(STOCK, chart_name=self.saved, filters=""), 2)
