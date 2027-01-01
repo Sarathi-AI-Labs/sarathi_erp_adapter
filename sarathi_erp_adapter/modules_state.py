@@ -142,7 +142,7 @@ def _sync_jobs() -> None:
 
 
 def _modules_of(apps: list[str]) -> list[str]:
-	return frappe.get_all("Module Def", {"app_name": ("in", apps)}, pluck="name")
+	return hr_only.modules_of(apps)
 
 
 def _hide(apps: list[str]) -> dict[str, list[str]]:

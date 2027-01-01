@@ -76,9 +76,15 @@ def blocked_doctypes() -> set[str]:
 	return found
 
 
+def modules_of(apps) -> list[str]:
+	"""The modules that these apps ship. Not asked of the Module Def records, because a client may change those."""
+	here = frappe.get_all_apps()
+	return [module for app in apps if app in here for module in frappe.get_module_list(app)]
+
+
 def modules() -> list[str]:
 	if getattr(frappe.local, MODULES, None) is None:
-		setattr(frappe.local, MODULES, frappe.get_all("Module Def", {"app_name": ("in", APPS)}, pluck="name"))
+		setattr(frappe.local, MODULES, modules_of(APPS))
 	return getattr(frappe.local, MODULES)
 
 
@@ -86,10 +92,13 @@ def _not_kept() -> list[str]:
 	from frappe.model import table_fields
 
 	candidates = set(frappe.get_all("DocType", {"module": ("in", modules())}, pluck="name")) - KEEP
+	rows = set(frappe.get_all("DocType", {"istable": 1}, pluck="name"))
 	tables = {"fieldtype": ("in", table_fields)}
 	uses = frappe.get_all("DocField", tables, ["parent", "options"], as_list=True)
 	uses += frappe.get_all("Custom Field", tables, ["dt", "options"], as_list=True)
-	return sorted(candidates - {child for parent, child in uses if parent not in candidates})
+	return sorted(
+		candidates - {child for parent, child in uses if parent not in candidates and child in rows}
+	)
 
 
 def report_blocked(name: str) -> bool:

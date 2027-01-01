@@ -119,7 +119,13 @@ doc_events = {
 	},
 	# Employees under 18 need a recorded guardian consent (DPDP Act s.9; P7-07).
 	"Employee": {"validate": "sarathi_erp_adapter.minors.validate"},
+	# On a hosted site, nothing that the client sets up acts as Administrator (P9-28).
+	"Scheduled Job Type": {"validate": "sarathi_erp_adapter.hosted_admin.check_job"},
+	"Package Import": {"before_validate": "sarathi_erp_adapter.hosted_admin.check_package"},
+	"Flow Trigger": {"validate": "sarathi_erp_adapter.hosted_admin.check_trigger"},
+	"Automation Flow": {"validate": "sarathi_erp_adapter.hosted_admin.set_automation_user"},
 	"User": {
+		"before_validate": "sarathi_erp_adapter.hosted_admin.check_user",
 		"on_update": "sarathi_erp_adapter.clients_admin.apply",  # the address of Administrator
 		"on_trash": "sarathi_erp_adapter.my_teams.forget",
 		"after_rename": "sarathi_erp_adapter.my_teams.rename",
@@ -154,6 +160,7 @@ scheduler_events = {
 # Clear the Chromium a killed job left behind before the next job of any kind (P8-02, chromium_guard.py).
 before_job = [
 	"sarathi_erp_adapter.outgoing.guard",  # first: a hosted site's web requests go to the internet only (P9-27)
+	"sarathi_erp_adapter.hosted_admin.guard",  # P9-28
 	"sarathi_erp_adapter.chromium_guard.sweep",
 ]
 
@@ -161,9 +168,13 @@ before_job = [
 before_request = [
 	"sarathi_erp_adapter.public_host.use_public_host",  # first: whatever runs after it sees the public address (P9-19)
 	"sarathi_erp_adapter.outgoing.guard",  # a hosted site's web requests go to the internet only (P9-27)
+	"sarathi_erp_adapter.hosted_admin.guard",  # P9-28
 	"sarathi_erp_adapter.suspension.refuse",  # P9-08
 	"sarathi_erp_adapter.css_guard.log_instead_of_raise",
 ]
+
+# After Frappe has settled who a request is from (P9-28).
+auth_hooks = ["sarathi_erp_adapter.hosted_admin.refuse_sign_in"]
 
 # One Chromium PDF at a time per web process: Frappe's generator races between threads (issue 153, pdf_guard.py).
 override_whitelisted_methods = {
