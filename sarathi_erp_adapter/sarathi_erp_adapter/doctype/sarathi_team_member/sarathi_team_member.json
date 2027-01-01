@@ -1,0 +1,79 @@
+{
+ "doctype": "DocType",
+ "name": "Sarathi Team Member",
+ "module": "Sarathi ERP Adapter",
+ "autoname": "field:user",
+ "naming_rule": "By fieldname",
+ "custom": 0,
+ "editable_grid": 0,
+ "engine": "InnoDB",
+ "track_changes": 1,
+ "allow_rename": 0,
+ "in_create": 1,
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "fields": [
+  {
+   "fieldname": "user",
+   "label": "User",
+   "fieldtype": "Data",
+   "read_only": 1,
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "teams",
+   "label": "Teams",
+   "fieldtype": "Small Text",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "payroll",
+   "label": "Payroll",
+   "fieldtype": "Check",
+   "read_only": 1,
+   "default": "0"
+  },
+  {
+   "fieldname": "roles_given",
+   "label": "Roles Given",
+   "fieldtype": "Small Text",
+   "read_only": 1
+  },
+  {
+   "fieldname": "limits_given",
+   "label": "Limits Given",
+   "fieldtype": "Small Text",
+   "read_only": 1
+  },
+  {
+   "fieldname": "page_given",
+   "label": "First Page Given",
+   "fieldtype": "Data",
+   "read_only": 1
+  }
+ ],
+ "permissions": [
+  {
+   "role": "Sarathi Account Owner",
+   "read": 1
+  }
+ ],
+ "modified": "2027-01-01 02:00:00.000000",
+ "creation": "2027-01-01 02:00:00.000000",
+ "owner": "Administrator",
+ "modified_by": "Administrator",
+ "idx": 0,
+ "istable": 0,
+ "issingle": 0,
+ "field_order": [
+  "user",
+  "teams",
+  "payroll",
+  "roles_given",
+  "limits_given",
+  "page_given"
+ ]
+}

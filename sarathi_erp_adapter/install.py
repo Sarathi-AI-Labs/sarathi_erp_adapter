@@ -16,23 +16,29 @@ def setup() -> None:
 		flow_off,
 		minors,
 		my_modules,
+		my_teams,
 		plans,
 		print_settings,
 		privacy,
 		roles,
 		service_user,
+		team_dashboards,
+		teams,
 	)
 
 	branding.apply()
 	custom_fields.apply()
 	roles.apply()
 	service_user.apply()  # needs the role above (P4-12)
+	teams.apply()  # what the team roles above may read (P10-03)
 	plans.apply()
 	print_settings.apply()
 	my_modules.apply()  # the entry in the user menu (P8-06)
 	audit_trail.apply()  # the books' audit trail is always on (P7-02)
 	minors.apply()  # guardian-consent fields on Employee (P7-07)
 	privacy.apply()  # privacy notice and grievance contact fields on Website Settings (P7-05)
+	team_dashboards.apply()  # the teams' pages (P10-05)
+	my_teams.apply()  # people's teams follow the apps of the site (P10-04)
 	clients_admin.apply()  # two-step login on the admin site of a server with several clients (P9-10)
 	flow_off.apply()  # Frappe's own hooks have just started it (P8-13)
 
@@ -45,4 +51,7 @@ def after_install() -> None:
 
 
 def after_migrate() -> None:
+	from sarathi_erp_adapter import customer_file
+
 	setup()
+	customer_file.after_migrate()  # this customer's own changes, on top of the product's (P10-06)

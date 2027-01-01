@@ -262,6 +262,11 @@ class SwitchedOffPage(TemplatePage):
 OWNER_ONLY = f'frappe.user.has_role("{ROLE}")'
 MENU = (  # label, address, for whom
 	("My Modules", "/desk/my-modules", f"!frappe.boot.sarathi_hosted && {OWNER_ONLY}"),
+	(
+		"My Teams",
+		"/desk/my-teams",
+		OWNER_ONLY,
+	),  # also on a server with several clients: who is in a team is theirs to say
 	("Updates", "/desk/sarathi-updates", f"!frappe.boot.sarathi_hosted && {OWNER_ONLY}"),
 	(
 		"My Apps",

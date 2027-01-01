@@ -75,6 +75,33 @@ extend_doctype_class = {
 # The outbox (P4-01): one event row per change, in the same transaction as the document.
 doc_events = {
 	"*": {"before_submit": "sarathi_erp_adapter.command_modes.block_command_submit"},
+	# Shared dashboards change only through product updates (P10-02).
+	("Dashboard Chart", "Number Card", "Dashboard"): {
+		"before_insert": "sarathi_erp_adapter.dashboard_lock.refuse",
+		"validate": "sarathi_erp_adapter.dashboard_lock.refuse",
+		"before_rename": "sarathi_erp_adapter.dashboard_lock.refuse",
+		"on_trash": "sarathi_erp_adapter.dashboard_lock.refuse",
+	},
+	("Workspace", "Custom Workspace"): {
+		"before_insert": "sarathi_erp_adapter.dashboard_lock.refuse_page",
+		"validate": "sarathi_erp_adapter.dashboard_lock.refuse_page",
+		"before_rename": "sarathi_erp_adapter.dashboard_lock.refuse_page",
+		"on_trash": "sarathi_erp_adapter.dashboard_lock.refuse_page",
+	},
+	(
+		"Dashboard Chart Link",
+		"Number Card Link",
+		"Dashboard Chart Field",
+		"Has Role",
+		"Workspace Number Card",
+		"Workspace Chart",
+		"Workspace Shortcut",
+		"Workspace Link",
+	): {
+		"before_insert": "sarathi_erp_adapter.dashboard_lock.refuse_row",
+		"validate": "sarathi_erp_adapter.dashboard_lock.refuse_row",
+		"on_trash": "sarathi_erp_adapter.dashboard_lock.refuse_row",
+	},
 	"Sales Invoice": {
 		"on_submit": "sarathi_erp_adapter.outbox.invoice_submitted",
 		"on_cancel": "sarathi_erp_adapter.outbox.invoice_cancelled",
@@ -92,12 +119,16 @@ doc_events = {
 	},
 	# Employees under 18 need a recorded guardian consent (DPDP Act s.9; P7-07).
 	"Employee": {"validate": "sarathi_erp_adapter.minors.validate"},
+	"User": {
+		"on_update": "sarathi_erp_adapter.clients_admin.apply",  # the address of Administrator
+		"on_trash": "sarathi_erp_adapter.my_teams.forget",
+		"after_rename": "sarathi_erp_adapter.my_teams.rename",
+	},
 	"Version": {"on_trash": "sarathi_erp_adapter.audit_trail.refuse_version_delete"},
 	# Two-step login stays on on the admin site of a server with several clients (P9-10); nothing happens on other sites.
 	"System Settings": {"validate": "sarathi_erp_adapter.clients_admin.keep_settings"},
 	"Role": {"validate": "sarathi_erp_adapter.clients_admin.keep_role"},
 	"Email Account": {"on_update": "sarathi_erp_adapter.clients_admin.apply"},
-	"User": {"on_update": "sarathi_erp_adapter.clients_admin.apply"},  # the address of Administrator
 }
 
 # Removed modules (P8-05)
@@ -132,6 +163,7 @@ before_request = [
 
 # One Chromium PDF at a time per web process: Frappe's generator races between threads (issue 153, pdf_guard.py).
 override_whitelisted_methods = {
+	"frappe.desk.doctype.dashboard_chart.dashboard_chart.get": "sarathi_erp_adapter.dashboard_access.chart_get",
 	"frappe.utils.print_format.download_pdf": "sarathi_erp_adapter.pdf_guard.download_pdf",
 	"frappe.utils.print_format.download_multi_pdf": "sarathi_erp_adapter.pdf_guard.download_multi_pdf",
 }

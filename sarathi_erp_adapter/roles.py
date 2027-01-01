@@ -10,6 +10,8 @@ no permissions at all and no desk access; each command that needs a permission g
 
 import frappe
 
+from sarathi_erp_adapter import teams
+
 ROLES: dict[str, dict] = {
 	"Sarathi Automation": {"desk_access": 0, "disabled": 0},
 	"Sarathi Support": {"desk_access": 1, "disabled": 0},  # the outbox screen (P4-05); read and replay only
@@ -17,6 +19,8 @@ ROLES: dict[str, dict] = {
 		"desk_access": 1,
 		"disabled": 0,
 	},  # My Modules (P8-06): the customer's own decision maker
+	# The teams (P10-03); what they may read is in teams.py
+	**{name: {"desk_access": 1, "disabled": 0} for name in teams.role_names()},
 	"Sarathi Operator": {
 		"desk_access": 1,
 		"disabled": 0,

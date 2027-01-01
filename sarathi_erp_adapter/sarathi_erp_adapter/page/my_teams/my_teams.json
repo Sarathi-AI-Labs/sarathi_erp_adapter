@@ -1,0 +1,20 @@
+{
+ "doctype": "Page",
+ "name": "my-teams",
+ "page_name": "my-teams",
+ "title": "My Teams",
+ "module": "Sarathi ERP Adapter",
+ "standard": "Yes",
+ "icon": "es-line-people",
+ "roles": [
+  {
+   "role": "Sarathi Account Owner"
+  }
+ ],
+ "system_page": 0,
+ "modified": "2027-01-01 02:00:00.000000",
+ "creation": "2027-01-01 02:00:00.000000",
+ "owner": "Administrator",
+ "modified_by": "Administrator",
+ "idx": 0
+}

@@ -220,6 +220,7 @@ class TestAClientChangesNothing(Hosted):
 		self.assertIn("!frappe.boot.sarathi_hosted", rows["/desk/my-modules"])
 		self.assertIn("!frappe.boot.sarathi_hosted", rows["/desk/sarathi-updates"])
 		self.assertEqual(rows["/desk/sarathi-apps"], "frappe.boot.sarathi_hosted")
+		self.assertEqual(rows["/desk/my-teams"], mm.OWNER_ONLY)  # on both kinds
 		self.assertFalse(mm.apply())  # nothing to change the second time
 
 	def test_the_side_menu_and_search_offer_only_the_pages_that_work_here(self):

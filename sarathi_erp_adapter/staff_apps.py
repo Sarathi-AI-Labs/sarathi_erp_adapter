@@ -10,7 +10,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint
 
-from sarathi_erp_adapter import client_apps, modules_state, service_user
+from sarathi_erp_adapter import client_apps, modules_state, my_teams, service_user
 
 # App -> the roles that a tick gives. WhatsApp has none: only administrators set it up, and staff meet it inside the other apps.
 ROLES: dict[str, tuple[str, ...]] = {
@@ -100,6 +100,12 @@ def set_app(user: str, key: str, on: int) -> dict:
 			_(
 				"{0} is open to this person because of the role {1}. Change that in the user's settings."
 			).format(label, _(was["because"]))
+		)
+	elif not cint(on) and was["on"] and (given := my_teams.teams_that_give(user, ROLES[key])):
+		frappe.throw(
+			_("{0} comes with this person's team {1}. Change that in My Teams.").format(
+				label, ", ".join(_(name) for name in given)
+			)
 		)
 	elif not cint(on) and was["on"]:
 		doc.flags.ignore_permissions = True

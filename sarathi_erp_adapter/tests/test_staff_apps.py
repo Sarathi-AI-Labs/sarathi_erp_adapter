@@ -7,6 +7,7 @@ from frappe.apps import get_apps
 from sarathi_erp_adapter import client_apps as ca
 from sarathi_erp_adapter import modules_state as ms
 from sarathi_erp_adapter import my_modules as mm
+from sarathi_erp_adapter import my_teams as mt
 from sarathi_erp_adapter import staff_apps as sa
 from sarathi_erp_adapter.tests.test_client_apps import Hosted
 from sarathi_erp_adapter.tests.test_my_modules import OTHER, OWNER, user
@@ -145,3 +146,17 @@ class TestStaffApps(Hosted):
 		frappe.set_user(OWNER)
 		with self.assertRaisesRegex(frappe.ValidationError, "P909"):
 			sa.set_app(STAFF, self.here[0], 1)
+
+	def test_an_app_that_a_team_gives_is_not_taken_away_behind_my_teams(self):
+		"""The team would give it back at the next update, and nobody would know."""
+		if "hr_payroll" not in self.here:
+			self.skipTest("this site has no Frappe HR")
+		mt.set_team(STAFF, "hr", "Work")
+		with self.assertRaisesRegex(frappe.ValidationError, "My Teams"):
+			sa.set_app(STAFF, "hr_payroll", 0)
+		self.assertIn("HR User", self.roles())
+		mt.set_team(STAFF, "hr", "View")  # a team that only looks does not give the app
+		sa.set_app(STAFF, "hr_payroll", 1)
+		self.assertFalse(sa.set_app(STAFF, "hr_payroll", 0)["apps"]["hr_payroll"]["on"])
+		mt.set_team(STAFF, "hr", None)
+		self.assertEqual(self.roles(), {"Projects User"})
