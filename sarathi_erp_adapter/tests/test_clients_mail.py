@@ -51,6 +51,15 @@ class TestWelcome(AdminSite):
 		self.assertNotIn("<b>Rao", html)
 		self.server.quit.assert_called_once()
 
+	def test_the_email_is_addressed_to_the_owner(self):
+		"""Frappe leaves a placeholder in To, which its own queue fills in; spam filters go by such a line."""
+		cm.send_welcome(**WHO)
+		message = email.message_from_string(
+			self.server.session.sendmail.call_args.args[2], policy=policy.default
+		)
+		self.assertEqual(message["To"], "asha@example.com")
+		self.assertNotIn("<!--", message.as_string().split("\n\n")[0])
+
 	def test_the_link_is_kept_nowhere(self):
 		before = (
 			frappe.db.count("Email Queue"),

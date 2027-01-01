@@ -30,7 +30,7 @@ def welcome(client: str, link: str, name: str, email: str) -> None:
 	text = [
 		_("Hello {0},").format(escape_html(name)),
 		_("Your Sarathi Business Cloud is ready."),
-		f'<a href="{escape_html(link)}">{_("Choose your password")}</a>',
+		f'<a class="btn btn-primary" href="{escape_html(link)}">{_("Choose your password")}</a>',
 		_("This link works once, for {0} hours. If it no longer works, ask Sarathi for a new one.").format(
 			HOURS
 		),
@@ -51,7 +51,12 @@ def _send(email: str, subject: str, html: str) -> None:
 	if account.get("service") == "Frappe Mail":
 		frappe.throw(_("The welcome email needs an email account with a mail server (SMTP)."))
 	message = get_email(
-		[email], sender=account.default_sender, subject=subject, content=html, email_account=account
+		[email],
+		sender=account.default_sender,
+		subject=subject,
+		content=html,
+		email_account=account,
+		expose_recipients="header",  # else To holds a placeholder that only the Email Queue fills in
 	)
 	server = account.get_smtp_server()
 	try:
