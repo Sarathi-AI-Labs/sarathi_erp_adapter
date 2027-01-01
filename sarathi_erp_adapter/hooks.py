@@ -123,6 +123,10 @@ doc_events = {
 		"after_rename": "sarathi_erp_adapter.my_teams.rename",
 	},
 	"Version": {"on_trash": "sarathi_erp_adapter.audit_trail.refuse_version_delete"},
+	# Two-step login stays on on the admin site of a server with several clients (P9-10); nothing happens on other sites.
+	"System Settings": {"validate": "sarathi_erp_adapter.clients_admin.keep_settings"},
+	"Role": {"validate": "sarathi_erp_adapter.clients_admin.keep_role"},
+	"Email Account": {"on_update": "sarathi_erp_adapter.clients_admin.apply"},
 }
 
 # Removed modules (P8-05)

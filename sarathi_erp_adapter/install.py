@@ -11,6 +11,7 @@ def setup() -> None:
 	from sarathi_erp_adapter import (
 		audit_trail,
 		branding,
+		clients_admin,
 		custom_fields,
 		flow_off,
 		minors,
@@ -38,6 +39,7 @@ def setup() -> None:
 	privacy.apply()  # privacy notice and grievance contact fields on Website Settings (P7-05)
 	team_dashboards.apply()  # the teams' pages (P10-05)
 	my_teams.apply()  # people's teams follow the apps of the site (P10-04)
+	clients_admin.apply()  # two-step login on the admin site of a server with several clients (P9-10)
 	flow_off.apply()  # Frappe's own hooks have just started it (P8-13)
 
 

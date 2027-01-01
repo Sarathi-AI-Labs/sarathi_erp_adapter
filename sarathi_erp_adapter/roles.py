@@ -21,6 +21,10 @@ ROLES: dict[str, dict] = {
 	},  # My Modules (P8-06): the customer's own decision maker
 	# The teams (P10-03); what they may read is in teams.py
 	**{name: {"desk_access": 1, "disabled": 0} for name in teams.role_names()},
+	"Sarathi Operator": {
+		"desk_access": 1,
+		"disabled": 0,
+	},  # Sarathi's team on the admin site (P9-10); useless elsewhere
 }
 
 
