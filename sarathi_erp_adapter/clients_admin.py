@@ -57,12 +57,12 @@ def _operator_only() -> None:
 	if not frappe.db.exists("Has Role", {"parenttype": "User", "parent": frappe.session.user, "role": ROLE}):
 		frappe.throw(_("Only a Sarathi Operator may manage clients."), frappe.PermissionError)
 	if not two_step_is_on():
-		frappe.throw(
-			_(
-				"Two-step login is not on yet. It switches itself on when this site has an email account for sending."
-			),
-			frappe.PermissionError,
+		missing = (
+			_("It switches itself on when the email address of the user Administrator is a real person's.")
+			if mail_is_ready()
+			else _("It switches itself on when this site has an email account for sending.")
 		)
+		frappe.throw(_("Two-step login is not on yet.") + " " + missing, frappe.PermissionError)
 
 
 @contextmanager
@@ -476,12 +476,17 @@ def mail_is_ready() -> bool:
 	)
 
 
+def administrator_gets_mail() -> bool:
+	"""The first code goes to this address. A new site has Frappe's made-up one, and then nobody could sign in to add the team."""
+	return frappe.db.get_value("User", "Administrator", "email") not in (None, "", "admin@example.com")
+
+
 def apply(doc=None, method=None) -> None:
-	"""On every migrate, and when an email account is saved. Once on, it stays on."""
+	"""On every migrate, and when an email account or the user Administrator is saved. Once on, it stays on."""
 	if not is_admin_site():
 		return
 	was_on = two_step_is_on()
-	if not was_on and not mail_is_ready():
+	if not was_on and not (mail_is_ready() and administrator_gets_mail()):
 		return
 	for field, value in MUST_BE.items():
 		if frappe.db.get_single_value("System Settings", field, cache=False) != value:
@@ -497,7 +502,10 @@ def apply(doc=None, method=None) -> None:
 def _end_all_sessions() -> None:
 	from frappe.sessions import delete_session
 
-	for sid_hash in frappe.get_all("Sessions", {"user": ("!=", "Guest")}, pluck="sid"):
+	sessions = frappe.qb.DocType("Sessions")  # a table without a DocType: frappe.get_all does not know it
+	for sid_hash in (
+		frappe.qb.from_(sessions).select(sessions.sid).where(sessions.user != "Guest").run(pluck=True)
+	):
 		delete_session(sid_hash=sid_hash, reason="Two-step login was switched on")
 
 

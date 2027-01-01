@@ -451,6 +451,10 @@ class TestTwoStepLogin(IntegrationTestCase):
 		self.ended = p.start()
 		self.addCleanup(p.stop)
 		self.turn_off()
+		self.administrator_at("asha@team.example")
+
+	def administrator_at(self, email: str):
+		frappe.db.set_value("User", "Administrator", "email", email)
 
 	def turn_off(self):
 		for field, value in (
@@ -471,6 +475,35 @@ class TestTwoStepLogin(IntegrationTestCase):
 			ca.apply()
 		self.assertFalse(ca.two_step_is_on())
 		self.ended.assert_not_called()
+
+	def test_it_waits_until_the_administrator_has_an_address_that_reaches_somebody(self):
+		"""Otherwise the code goes to Frappe's made-up address and the team is locked out of its own site."""
+		for nobody in ("admin@example.com", "", None):
+			self.administrator_at(nobody)
+			with self.mail(True):
+				ca.apply()
+			self.assertFalse(ca.two_step_is_on())
+
+	def test_the_administrators_address_switches_it_on(self):
+		self.administrator_at("admin@example.com")
+		with self.mail(True):
+			administrator = frappe.get_doc("User", "Administrator")
+			administrator.email = "asha@team.example"
+			administrator.save(ignore_permissions=True)
+		self.assertTrue(ca.two_step_is_on())
+
+	def test_the_screen_says_what_is_missing(self):
+		user(OPERATOR, ca.ROLE)
+		self.addCleanup(frappe.set_user, "Administrator")
+		frappe.set_user(OPERATOR)
+		with self.mail(False), self.assertRaisesRegex(frappe.PermissionError, "email account"):
+			ca.overview()
+		self.administrator_at("admin@example.com")
+		with (
+			self.mail(True),
+			self.assertRaisesRegex(frappe.PermissionError, "address of the user Administrator"),
+		):
+			ca.overview()
 
 	def test_with_email_it_is_switched_on_for_everybody_and_all_sign_in_again(self):
 		with self.mail(True):
@@ -511,3 +544,17 @@ class TestTwoStepLogin(IntegrationTestCase):
 			settings.enable_two_factor_auth = 0
 			settings.save(ignore_permissions=True)
 		self.assertFalse(frappe.db.get_single_value("System Settings", "enable_two_factor_auth"))
+
+
+class TestSessionsEnd(IntegrationTestCase):
+	def test_every_session_that_began_with_a_password_alone_is_ended(self):
+		sessions = frappe.qb.DocType("Sessions")
+		for who in ("Administrator", OPERATOR, "Guest"):
+			frappe.qb.into(sessions).columns("sid", "user", "sessiondata", "lastupdate", "status").insert(
+				f"p914-{who}", who, "{}", now_datetime(), "Active"
+			).run()
+		self.addCleanup(frappe.db.delete, "Sessions", {"sid": ("like", "p914-%")})
+		ca._end_all_sessions()
+		left = frappe.qb.from_(sessions).select(sessions.user).distinct().run(pluck=True)
+		self.assertEqual([who for who in left if who != "Guest"], [])
+		self.assertIn("Guest", left)

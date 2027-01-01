@@ -97,6 +97,7 @@ doc_events = {
 	"System Settings": {"validate": "sarathi_erp_adapter.clients_admin.keep_settings"},
 	"Role": {"validate": "sarathi_erp_adapter.clients_admin.keep_role"},
 	"Email Account": {"on_update": "sarathi_erp_adapter.clients_admin.apply"},
+	"User": {"on_update": "sarathi_erp_adapter.clients_admin.apply"},  # the address of Administrator
 }
 
 # Removed modules (P8-05)
