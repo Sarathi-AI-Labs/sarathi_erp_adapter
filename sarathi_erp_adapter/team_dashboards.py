@@ -10,14 +10,18 @@ import json
 from dataclasses import dataclass, field
 
 import frappe
+from frappe.desk.doctype.dashboard_chart import dashboard_chart
 from frappe.query_builder.functions import Sum
-from frappe.utils import flt
+from frappe.utils import flt, get_datetime, now_datetime
+from frappe.utils.data import format_date
+from frappe.utils.dateutils import get_from_date_from_timespan, get_period, get_period_beginning
 
-from sarathi_erp_adapter import teams
+from sarathi_erp_adapter import modules_state, teams
 from sarathi_erp_adapter.dashboard_lock import product_change
 
 MODULE = "Sarathi ERP Adapter"
 ORANGE, CYAN, NAVY = "#F87103", "#07B6D5", "#0B2231"
+TIME_GRAINS = ("Daily", "Weekly", "Monthly", "Quarterly", "Yearly")
 TODAY = "frappe.datetime.get_today()"  # the browser puts today's date in its place
 HERE = "sarathi_erp_adapter.team_dashboards."
 
@@ -131,12 +135,26 @@ CARDS: dict[str, Card] = {
 	"campaigns": Card("Running Campaigns", "marketing", "Email Campaign", (("status", "=", "In Progress"),)),
 	# With the Sales CRM app the leads are its own records, not ERPNext's.
 	"crm_leads_new": Card(
-		"New Leads This Month (CRM)", "marketing", "CRM Lead", (("creation", "Timespan", "this month"),)
+		"New Leads This Month (CRM)",
+		"marketing",
+		"CRM Lead",
+		(("creation", "Timespan", "this month"),),
+		method="crm_leads_new",
 	),
 	"crm_leads_qualified": Card(
-		"Qualified Leads (CRM)", "marketing", "CRM Lead", (("status", "=", "Qualified"),)
+		"Qualified Leads (CRM)",
+		"marketing",
+		"CRM Lead",
+		(("status", "=", "Qualified"),),
+		method="crm_leads_qualified",
 	),
-	"crm_leads_converted": Card("Converted Leads (CRM)", "marketing", "CRM Lead", (("converted", "=", 1),)),
+	"crm_leads_converted": Card(
+		"Converted Leads (CRM)",
+		"marketing",
+		"CRM Lead",
+		(("converted", "=", 1),),
+		method="crm_leads_converted",
+	),
 }
 
 CHARTS: dict[str, Chart] = {
@@ -284,7 +302,14 @@ def _card(card: Card) -> dict:
 		"color": NAVY,
 	}
 	if card.method:
-		return {**values, "type": "Custom", "method": HERE + card.method, "filters_json": "[]"}
+		# no currency: Frappe fills in the site's own on a new card, and then writes a count as money
+		return {
+			**values,
+			"type": "Custom",
+			"method": HERE + card.method,
+			"filters_json": "[]",
+			"currency": "",
+		}
 	return {
 		**values,
 		"type": "Document Type",
@@ -456,4 +481,105 @@ def short_of_material(filters=None) -> dict:
 		"fieldtype": "Int",
 		"route": ["List", "Work Order"],
 		"route_options": {"name": ["in", sorted(short)[:100]]},
+	}
+
+
+# The Sales CRM's leads
+# ---------------------
+# The CRM app shows a person their own leads only, unless they are a Sales Manager. The marketing team's figures (the owner is in that
+# team too) count every lead. The records themselves stay as the CRM shows them: only totals leave this file. Nothing the caller sends
+# goes into the queries that read every lead.
+
+
+def counts_every_lead() -> bool:
+	"""Marketing and the owner, unless the person is limited to some records: then they count what they may open."""
+	if teams.TEAMS["marketing"].view_role not in frappe.get_roles():
+		return False
+	limits = frappe.permissions.get_user_permissions(frappe.session.user)
+	linked = {"CRM Lead", *(f.options for f in frappe.get_meta("CRM Lead").get_link_fields())}
+	return not linked.intersection(limits)
+
+
+def _may_read_leads() -> None:
+	frappe.has_permission("CRM Lead", "read", throw=True)
+	if modules_state.is_blocked("CRM Lead"):
+		frappe.throw(frappe._("This module is switched off or not part of your plan"), frappe.PermissionError)
+
+
+def _lead_card(key: str) -> dict:
+	_may_read_leads()
+	card = CARDS[key]
+	filters = [[card.doctype, *f] for f in card.filters]
+	read = frappe.get_all if counts_every_lead() else frappe.get_list
+	found = read(card.doctype, filters=filters, fields=[{"COUNT": "*", "as": "result"}], order_by=None)
+	return {"value": found[0]["result"], "fieldtype": "Int", "route": ["List", "CRM Lead"]}
+
+
+@frappe.whitelist()
+def crm_leads_new(filters=None) -> dict:
+	return _lead_card("crm_leads_new")
+
+
+@frappe.whitelist()
+def crm_leads_qualified(filters=None) -> dict:
+	return _lead_card("crm_leads_qualified")
+
+
+@frappe.whitelist()
+def crm_leads_converted(filters=None) -> dict:
+	return _lead_card("crm_leads_converted")
+
+
+def lead_chart_of(name: str | None) -> Chart | None:
+	"""The product's own chart of CRM leads with this record name, if it is one."""
+	return next(
+		(c for c in CHARTS.values() if c.doctype == "CRM Lead" and record_name(c.label) == name), None
+	)
+
+
+def lead_chart(
+	chart: Chart, saved, timespan=None, time_interval=None, from_date=None, to_date=None
+) -> dict | None:
+	"""Every lead, in the shape Frappe's own chart method answers in."""
+	_may_read_leads()
+	if chart.kind == "Group By":
+		rows = frappe.get_all(
+			chart.doctype,
+			fields=[f"{chart.group} as name", {"COUNT": "*", "as": "count"}],
+			group_by=chart.group,
+			order_by="count desc",
+			ignore_ifnull=True,
+		)
+		if not rows:
+			return None
+		labels, values = [r["name"] for r in rows], [r["count"] for r in rows]
+		return {"labels": labels, "datasets": [{"name": frappe._(saved.name), "values": values}]}
+
+	timegrain = time_interval if time_interval in TIME_GRAINS else saved.time_interval
+	timespan = timespan or saved.timespan
+	if timespan == "Select Date Range":
+		from_date = get_datetime(from_date or saved.from_date)
+		to_date = get_datetime(to_date or saved.to_date)
+	else:
+		from_date = get_period_beginning(get_from_date_from_timespan(None, timespan), timegrain)
+		to_date = now_datetime()
+	from_date = from_date.strftime("%Y-%m-%d")
+	data = frappe.get_all(
+		chart.doctype,
+		fields=[chart.date, {"SUM": "1"}, {"COUNT": "*"}],
+		filters=[[chart.doctype, chart.date, ">=", from_date], [chart.doctype, chart.date, "<=", to_date]],
+		group_by=chart.date,
+		order_by=chart.date,
+		as_list=True,
+	)
+	result = dashboard_chart.get_result(data, timegrain, from_date, to_date, chart.kind)
+	return {
+		"labels": [
+			format_date(get_period(r[0], timegrain), parse_day_first=True)
+			if timegrain in ("Daily", "Weekly")
+			else get_period(r[0], timegrain)
+			for r in result
+		],
+		"dates": [str(get_period_beginning(r[0], timegrain)) for r in result],
+		"datasets": [{"name": frappe._(saved.name), "values": [r[1] for r in result]}],
 	}

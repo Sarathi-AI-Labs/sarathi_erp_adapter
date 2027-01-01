@@ -14,6 +14,8 @@ from frappe.desk.doctype.dashboard_chart import dashboard_chart
 from frappe.query_builder.functions import Date, UnixTimestamp
 from rq.exceptions import InvalidJobOperation
 
+from sarathi_erp_adapter import team_dashboards
+
 
 @frappe.whitelist()
 def chart_get(
@@ -31,6 +33,10 @@ def chart_get(
 	asked = _asked_for(chart_name, chart)
 	if asked.type == "Heatmap" and asked.chart_type != "Group By":
 		return heatmap(asked, filters, heatmap_year)
+	# the team's charts of CRM leads count every lead for marketing and the owner; with filters of the person's own, Frappe answers
+	leads = team_dashboards.lead_chart_of(chart_name)
+	if leads and not frappe.parse_json(filters or None) and team_dashboards.counts_every_lead():
+		return team_dashboards.lead_chart(leads, asked, timespan, time_interval, from_date, to_date)
 	args = {
 		"chart_name": chart_name,
 		"chart": chart,

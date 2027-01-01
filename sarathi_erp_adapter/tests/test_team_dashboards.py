@@ -50,6 +50,93 @@ def quick(doctype: str, submitted: int = 0, **values):
 	return doc
 
 
+def crm_lead(owner: str) -> str:
+	"""A qualified, converted lead of another person, so that it counts on every lead card."""
+	return quick(
+		"CRM Lead",
+		first_name="P10",
+		lead_name="P10",
+		status="Qualified",
+		converted=1,
+		lead_owner=owner,
+		source=frappe.db.get_value("CRM Lead Source", {}),
+		creation=now_datetime(),
+	).name
+
+
+class TestCRMLeadTotals(IntegrationTestCase):
+	"""The CRM app shows a person their own leads only; the team's figures count every lead."""
+
+	CARDS = ("crm_leads_new", "crm_leads_qualified", "crm_leads_converted")
+	CHARTS = ("crm_leads_by_source", "crm_leads_by_month")
+
+	def setUp(self):
+		frappe.set_user("Administrator")
+		if not frappe.db.exists("DocType", "CRM Lead"):
+			self.skipTest("needs the Sales CRM app")
+		self.seller = person("p10.seller@example.com", "Sales User")
+
+	def tearDown(self):
+		frappe.set_user("Administrator")
+
+	def figures(self, user: str) -> list[float]:
+		return [number(c, user) for c in self.CARDS] + [sum(bars(c, user).values()) for c in self.CHARTS]
+
+	def test_marketing_and_the_owner_count_every_lead(self):
+		for user in (viewer("marketing"), viewer("owner")):
+			before = self.figures(user)
+			crm_lead(self.seller)
+			with self.subTest(user=user):
+				self.assertEqual([a - b for a, b in zip(self.figures(user), before, strict=True)], [1] * 5)
+
+	def test_counting_a_lead_does_not_open_it(self):
+		user = viewer("marketing")
+		lead = crm_lead(self.seller)
+		frappe.set_user(user)
+		self.assertNotIn(lead, frappe.get_list("CRM Lead", pluck="name", limit=0))
+		self.assertFalse(frappe.has_permission("CRM Lead", "read", doc=lead))
+
+	def test_a_sales_person_outside_the_team_counts_their_own_only(self):
+		other = person("p10.other.seller@example.com", "Sales User")
+		before = self.figures(other)
+		crm_lead(self.seller)
+		self.assertEqual(self.figures(other), before)
+		crm_lead(other)
+		self.assertEqual([a - b for a, b in zip(self.figures(other), before, strict=True)], [1] * 5)
+
+	def test_a_person_limited_to_some_records_counts_their_own_only(self):
+		# a person of their own: the limit stays until the whole class is rolled back
+		user = person("p10.limited.marketing@example.com", *teams.roles_for("marketing", teams.VIEW))
+		allow_only(user, "CRM Lead Source", frappe.db.get_value("CRM Lead Source", {}))
+		before = self.figures(user)
+		crm_lead(self.seller)
+		self.assertEqual(self.figures(user), before)
+
+	def test_the_charts_answer_the_period_the_person_picks(self):
+		user = viewer("marketing")
+		doc = pages.record_name(pages.CHARTS["crm_leads_by_month"].label)
+		crm_lead(self.seller)
+		weekly = call(GET, user, chart_name=doc, timespan="Last Month", time_interval="Weekly")
+		self.assertGreaterEqual(len(weekly["labels"]), 4)
+		self.assertGreaterEqual(weekly["datasets"][0]["values"][-1], 1)
+
+	def test_a_filter_of_the_persons_own_reads_with_their_access(self):
+		user = viewer("marketing")
+		doc = pages.record_name(pages.CHARTS["crm_leads_by_month"].label)
+		crm_lead(self.seller)
+		own = call(GET, user, chart_name=doc, filters=json.dumps([["CRM Lead", "first_name", "like", "P1%"]]))
+		self.assertEqual(sum(own["datasets"][0]["values"]), 0)
+
+
+class TestCountsAreNotMoney(IntegrationTestCase):
+	def test_numbers_counted_by_us_carry_no_currency(self):
+		for card in pages.CARDS.values():
+			name = pages.record_name(card.label)
+			if card.method and frappe.db.exists("Number Card", name):
+				with self.subTest(card=card.label):
+					self.assertFalse(frappe.db.get_value("Number Card", name, "currency"))
+
+
 class TestTeamDashboards(IntegrationTestCase):
 	def setUp(self):
 		frappe.set_user("Administrator")
