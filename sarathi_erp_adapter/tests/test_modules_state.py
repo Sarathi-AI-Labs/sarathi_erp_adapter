@@ -90,6 +90,18 @@ class TestWhichApps(unittest.TestCase):
 			slow.assert_not_called()
 
 
+class TestWhoseModules(IntegrationTestCase):
+	def test_an_apps_modules_are_those_it_ships_whatever_a_client_writes(self):
+		frappe.db.set_value("Module Def", "Selling", "app_name", "frappe")
+		frappe.db.set_value("Module Def", "Website", "app_name", "erpnext")
+		self.assertIn("Selling", ms._modules_of(["erpnext"]))
+		self.assertNotIn("Website", ms._modules_of(["erpnext"]))
+		self.assertEqual(ms._modules_of([]), [])
+
+	def test_an_app_that_is_not_on_this_server_has_none(self):
+		self.assertEqual(ms._modules_of(["not_on_this_server"]), [])
+
+
 @unittest.skipUnless("hrms" in frappe.get_installed_apps(), "needs a site with HRMS")
 @needs_books
 class TestHrOffAndOn(IntegrationTestCase):

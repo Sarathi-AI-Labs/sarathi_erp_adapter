@@ -78,6 +78,19 @@ class TestOtherPlans(OnPlan):
 		self.assertIn("Sales Invoice", hr_only.blocked_doctypes())
 		self.plan("lite")
 		self.assertEqual(hr_only.blocked_doctypes(), set())
+
+	def test_the_plan_does_not_depend_on_records_that_a_client_may_change(self):
+		self.plan("hr")
+		before = hr_only.blocked_doctypes()
+		frappe.db.set_value("Module Def", "Selling", "app_name", "frappe")
+		frappe.db.set_value("Module Def", "Accounts", {"app_name": None, "custom": 1})
+		frappe.get_doc(
+			{"doctype": "Custom Field", "dt": "ToDo", "fieldname": "x_all", "fieldtype": "Table"}
+			| {"options": "Sales Invoice"}
+		).db_insert()
+		hr_only.forget()
+		self.assertIn("Sales Invoice", before)
+		self.assertEqual(before - hr_only.blocked_doctypes(), set())
 		self.plan("hr")
 		self.assertIn("Sales Invoice", hr_only.blocked_doctypes())
 
