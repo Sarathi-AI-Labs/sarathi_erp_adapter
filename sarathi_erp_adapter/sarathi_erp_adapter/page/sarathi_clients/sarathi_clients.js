@@ -11,6 +11,7 @@ frappe.pages["sarathi-clients"].on_page_load = function (wrapper) {
 	const hidden = (text) => `<span class="sr-only">${text}</span>`;
 	const $body = $(`<div style="padding: 8px 16px">
 		<div data-part="note" role="status" aria-live="polite"></div>
+		<div data-part="warnings" role="alert"></div>
 		<section data-part="requests" aria-label="${__("Requests")}"></section>
 		<div class="table-responsive"><table class="table" aria-label="${__("Clients")}"><thead><tr>
 			${heads(__("Client"), __("Apps"), __("State"), __("Server"), hidden(__("Actions")))}
@@ -368,6 +369,12 @@ frappe.pages["sarathi-clients"].on_page_load = function (wrapper) {
 
 	function draw() {
 		part("note").empty();
+		const warnings = data.warnings || [];
+		if (part("warnings").text() !== warnings.join("")) {
+			// drawn again only when it changed: a screen reader reads it out each time
+			part("warnings").empty();
+			warnings.forEach((text) => line(part("warnings"), text, "alert alert-warning"));
+		}
 		draw_requests();
 		part("clients").empty();
 		data.clients.forEach(draw_client);

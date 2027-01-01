@@ -101,6 +101,14 @@ def _sync(member) -> None:
 	_save(member)
 
 
+def teams_that_give(user: str, roles) -> list[str]:
+	"""The names of this person's teams that one of these roles comes with: taken away elsewhere, it would come back with the next update."""
+	chosen = json.loads(frappe.db.get_value(DOCTYPE, user, "teams") or "{}")
+	return [
+		teams.TEAMS[key].label for key, level in chosen.items() if {*teams.roles_for(key, level)} & {*roles}
+	]
+
+
 @frappe.whitelist(methods=["GET"])
 def people() -> dict:
 	_allowed()

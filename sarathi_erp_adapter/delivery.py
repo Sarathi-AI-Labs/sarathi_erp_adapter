@@ -14,7 +14,7 @@ import frappe
 import requests
 from frappe.utils import now_datetime
 
-from sarathi_erp_adapter import core_auth, outbox, retry
+from sarathi_erp_adapter import core_auth, outbox, retry, suspension
 
 QUEUE = "short"
 TIMEOUT_SECONDS = 10
@@ -68,6 +68,8 @@ def send(event_id: str) -> str:
 	row = frappe.db.get_value("Sarathi Outbox Event", event_id, ["*"], as_dict=True)
 	if not row or row.status not in ("Pending", "Failed"):
 		return row.status if row else "Missing"
+	if suspension.active():  # stays Pending; sweep() sends it after the client is resumed
+		return row.status
 	settings = frappe.get_single(core_auth.SETTINGS)
 	if not settings.core_url:
 		return _fail(event_id, row.attempt_count, "Core URL is not set")

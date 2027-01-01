@@ -13,16 +13,25 @@
 		return (boot.sarathi_not_in_plan || []).includes(address) ? NOT_IN_PLAN : undefined;
 	};
 
+	function text(label) {
+		if (label === NOT_IN_PLAN)
+			return __("This is not part of your plan. To add it, ask Sarathi.");
+		if (frappe.boot.sarathi_hosted)
+			// a client on a server of Sarathi, and only its account owner (P9-07)
+			return __("{0} is not part of your subscription. You can ask for it in {1}.", [
+				__(label),
+				`<a href="/desk/sarathi-apps">${__("My Apps")}</a>`,
+			]);
+		return __(
+			"{0} is switched off. Its records are kept. A Sarathi Account Owner can add it back in My Modules.",
+			[__(label)]
+		);
+	}
+
 	function say(label, page_name) {
 		frappe.show_message_page({
 			page_name,
-			message:
-				label === NOT_IN_PLAN
-					? __("This is not part of your plan. To add it, ask Sarathi.")
-					: __(
-							"{0} is switched off. Its records are kept. A Sarathi Account Owner can add it back in My Modules.",
-							[__(label)]
-					  ),
+			message: text(label),
 			img: "/assets/frappe/images/ui/bubble-tea-sorry.svg",
 		});
 	}

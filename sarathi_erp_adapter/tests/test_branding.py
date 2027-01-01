@@ -115,6 +115,18 @@ class TestBranding(IntegrationTestCase):
 		own = frappe._dict(theme=frappe._dict(name="Customer Theme"), web_include_css=["other.css"])
 		self.assertEqual(branding.website_css(own), {})
 
+	def test_an_email_does_not_say_that_another_product_sent_it(self):
+		"""Email clients show the footer under every email; the non-affiliation sentence has its place on the login page."""
+		from frappe.email.email_body import get_footer
+
+		self.assertNotIn("Sent via", get_footer(None))
+
+	def test_two_step_sign_in_goes_by_the_products_name(self):
+		"""It is in the email with the set-up link and in the authenticator app."""
+		self.assertEqual(
+			frappe.db.get_single_value("System Settings", "otp_issuer_name"), "Sarathi Business Cloud"
+		)
+
 	def test_an_email_button_is_brand_orange(self):
 		from frappe.email.email_body import get_formatted_html
 

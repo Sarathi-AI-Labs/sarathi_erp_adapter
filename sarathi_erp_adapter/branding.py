@@ -36,7 +36,11 @@ WANTED = {
 		"show_footer_on_login": 1,
 	},
 	"Navbar Settings": {"app_logo": LOGO},
-	"System Settings": {"app_name": PRODUCT},
+	"System Settings": {
+		"app_name": PRODUCT,
+		"otp_issuer_name": PRODUCT,
+		"disable_standard_email_footer": 1,  # "Sent via ERPNext" under emails
+	},
 }
 
 
