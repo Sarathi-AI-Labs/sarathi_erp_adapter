@@ -15,6 +15,7 @@ from contextlib import contextmanager
 
 import frappe
 from frappe import _
+from frappe.model.rename_doc import rename_doc
 from frappe.utils import add_to_date, cint, get_datetime, now_datetime, validate_email_address
 
 from sarathi_erp_adapter import modules_state, plans
@@ -381,12 +382,17 @@ def finished(name: str, ok: bool, message: str = "", seconds: int = 0) -> None:
 		frappe.db.set_value(CLIENT, row.client, "status", AFTER[row.action] if ok else FAILED)
 
 
-def collect(site: str, requests: list, facts: dict) -> dict:
+def collect(site: str, requests: list, facts: dict, before: list | None = None) -> dict:
 	"""What one client's site asks for, and what the server knows of it. `requests`: [{name, app, asked_by}], every one that is open there.
 	`facts`: status, apps, last_backup, disk_used (bytes), and customer and plan for a client that was not made from this screen.
+	`before`: other names that the client has or had; its record follows it to a new address.
 	Returns the requests that were declined here, so that the client's site can say so."""
 	_admin_site_only()
 	_lock()
+	if not frappe.db.exists(CLIENT, site):
+		if old := next((n for n in before or [] if frappe.db.exists(CLIENT, n)), None):
+			with _writing():
+				rename_doc(CLIENT, old, site, force=True, ignore_permissions=True, show_alert=False)
 	if not frappe.db.exists(CLIENT, site):
 		if not facts.get("customer") or not ADDRESS.fullmatch(site):
 			frappe.throw(_("There is no such client."))

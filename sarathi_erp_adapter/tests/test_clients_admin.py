@@ -373,6 +373,19 @@ class TestHelper(AdminSite):
 		ca.collect(SITE, [], {"status": "Suspended", "apps": []})
 		self.assertEqual((self.client("status"), self.client("apps")), ("Active", "whatsapp"))
 
+	def test_a_client_keeps_its_history_when_its_address_changes(self):
+		self.active()
+		ca.ask(SITE, "suspend")
+		new = "erp.abc-traders.com"
+		ca.collect(new, [], {"customer": "ABC Traders", "plan": "lite"}, before=["k7m2q9xd.example", SITE])
+		self.assertEqual(frappe.get_all(ca.CLIENT, pluck="name"), [new])
+		self.assertEqual(self.client("address", new), new)
+		self.assertEqual(self.client("owner_email", new), WORDS["owner_email"])
+		self.assertEqual(set(frappe.get_all(ca.ACTION, pluck="client")), {new})
+		self.assertEqual(ca.due()["client"], new)
+		ca.collect(new, [], {}, before=[SITE])  # again: nothing to do
+		self.assertEqual(frappe.db.count(ca.CLIENT), 1)
+
 	def test_a_client_made_on_the_command_line_joins_the_list(self):
 		ca.collect("cmd.example.com", [], {"customer": "Cmd", "plan": "lite", "apps": [], "status": "Active"})
 		self.assertEqual(self.client("status", "cmd.example.com"), "Active")
