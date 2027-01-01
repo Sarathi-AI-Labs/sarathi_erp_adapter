@@ -25,7 +25,9 @@ frappe.pages["my-teams"].on_page_load = function (wrapper) {
 
 	function choice(person, team) {
 		const levels = ["", "View", ...(team.work ? ["Work"] : [])];
-		const $select = $(`<select class="form-control input-sm" style="min-width: 84px"></select>`)
+		const $select = $(
+			`<select class="form-control input-sm" style="min-width: 84px"></select>`
+		)
 			.attr("aria-label", `${__(team.label)}: ${person.full_name || person.user}`)
 			.on("change", function () {
 				post("set_team", { user: person.user, team: team.key, level: this.value });
@@ -115,11 +117,15 @@ frappe.pages["my-teams"].on_page_load = function (wrapper) {
 				.appendTo($row);
 		});
 		const notes = [
-			__("Owner sees the numbers of every team, but not salaries. Payroll adds the salaries."),
+			__(
+				"Owner sees the numbers of every team, but not salaries. Payroll adds the salaries."
+			),
 			data.payroll && __("People who work in HR can open salary slips."),
 			__("People who work in Stock can also read sales orders with their value."),
 			__("People in Production and Stock can read product recipes, which can show costs."),
-			__("Other access was given outside this page. It stays, and can show more than the teams."),
+			__(
+				"Other access was given outside this page. It stays, and can show more than the teams."
+			),
 		].filter(Boolean);
 		$body
 			.find(".my-teams-notes")
@@ -127,7 +133,9 @@ frappe.pages["my-teams"].on_page_load = function (wrapper) {
 	}
 
 	function load() {
-		return frappe.call({ method: method + "people", type: "GET" }).then((r) => draw(r.message));
+		return frappe
+			.call({ method: method + "people", type: "GET" })
+			.then((r) => draw(r.message));
 	}
 	wrapper.refresh_teams = load;
 };
