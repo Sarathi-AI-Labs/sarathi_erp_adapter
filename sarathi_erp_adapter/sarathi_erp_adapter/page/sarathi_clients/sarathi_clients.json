@@ -1,0 +1,20 @@
+{
+ "doctype": "Page",
+ "name": "sarathi-clients",
+ "page_name": "sarathi-clients",
+ "title": "Clients",
+ "module": "Sarathi ERP Adapter",
+ "standard": "Yes",
+ "icon": "es-line-customer",
+ "roles": [
+  {
+   "role": "Sarathi Operator"
+  }
+ ],
+ "system_page": 0,
+ "modified": "2027-01-01 10:00:00.000000",
+ "creation": "2027-01-01 10:00:00.000000",
+ "owner": "Administrator",
+ "modified_by": "Administrator",
+ "idx": 0
+}
