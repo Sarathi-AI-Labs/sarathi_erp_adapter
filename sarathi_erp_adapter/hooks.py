@@ -49,6 +49,7 @@ boot_session = [
 	"sarathi_erp_adapter.notices.boot_session",
 	"sarathi_erp_adapter.modules_state.hide_from_boot",
 	"sarathi_erp_adapter.hr_only.hide_from_boot",
+	"sarathi_erp_adapter.client_apps.boot_session",
 ]
 update_website_context = [
 	"sarathi_erp_adapter.notices.update_website_context",
@@ -96,6 +97,7 @@ doc_events = {
 	"System Settings": {"validate": "sarathi_erp_adapter.clients_admin.keep_settings"},
 	"Role": {"validate": "sarathi_erp_adapter.clients_admin.keep_role"},
 	"Email Account": {"on_update": "sarathi_erp_adapter.clients_admin.apply"},
+	"User": {"on_update": "sarathi_erp_adapter.clients_admin.apply"},  # the address of Administrator
 }
 
 # Removed modules (P8-05)
@@ -124,6 +126,7 @@ before_job = ["sarathi_erp_adapter.chromium_guard.sweep"]
 # Styles are parsed by several threads at once without failing each other (P8-02, css_guard.py).
 before_request = [
 	"sarathi_erp_adapter.public_host.use_public_host",  # first: whatever runs after it sees the public address (P9-19)
+	"sarathi_erp_adapter.suspension.refuse",  # P9-08
 	"sarathi_erp_adapter.css_guard.log_instead_of_raise",
 ]
 

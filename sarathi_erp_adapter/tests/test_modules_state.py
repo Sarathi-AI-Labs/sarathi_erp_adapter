@@ -123,6 +123,9 @@ class TestHrOffAndOn(IntegrationTestCase):
 		reports = frappe.get_all("Report", {"module": "Payroll", "disabled": 0}, pluck="name")
 		self.assertTrue(reports)
 		frappe.db.set_value("Report", reports[0], "disabled", 1)  # the customer's own choice
+		self.addCleanup(
+			frappe.db.commit
+		)  # runs second: the test commits, so each run left one more report switched off
 		self.addCleanup(frappe.db.set_value, "Report", reports[0], "disabled", 0)
 		switched_off = frappe.get_all("Report", {"module": "Payroll", "disabled": 1}, pluck="name")
 		shown = frappe.get_all("Workspace", {"module": "Payroll", "is_hidden": 0}, pluck="name")

@@ -15,13 +15,14 @@ from sarathi_erp_adapter import modules_state
 
 ROLE = "Sarathi Account Owner"
 DOCTYPE = "Sarathi Module Request"
-WAITING, ASKED, RUNNING, DONE, FAILED, CANCELLED = (
+WAITING, ASKED, RUNNING, DONE, FAILED, CANCELLED, DECLINED = (
 	"Waiting",
 	"Asked Sarathi",
 	"Running",
 	"Done",
 	"Failed",
 	"Cancelled",
+	"Declined",
 )
 OPEN = (WAITING, ASKED, RUNNING)
 WARN_MINUTES = 5
@@ -33,7 +34,16 @@ ADDRESSES = {
 }
 
 
+def not_on_a_shared_server() -> None:
+	if modules_state.hosted():
+		frappe.throw(
+			_("On this server Sarathi changes the apps and installs the updates. Ask for an app in My Apps."),
+			frappe.PermissionError,
+		)
+
+
 def _allowed() -> None:
+	not_on_a_shared_server()
 	if ROLE not in frappe.get_roles():
 		frappe.throw(_("Only a Sarathi Account Owner may change the modules."), frappe.PermissionError)
 
@@ -127,12 +137,17 @@ def cancel(name: str) -> dict:
 # --------------------------------------------------------------------
 
 
-def due() -> dict | None:
-	"""The change to run now: an interrupted one first. Also warns people of a change that is near."""
+def close_added() -> None:
+	"""A request to Sarathi is done when the module is on."""
 	states = modules_state.states()
 	for row in frappe.get_all(DOCTYPE, {"status": ASKED}, ["name", "module"]):
 		if states[row.module] == modules_state.ON:
 			finished(row.name, ok=True, message=_("Sarathi added it."), seconds=0)
+
+
+def due() -> dict | None:
+	"""The change to run now: an interrupted one first. Also warns people of a change that is near."""
+	close_added()
 	row = frappe.get_all(
 		DOCTYPE,
 		{"status": ("in", (WAITING, RUNNING))},
@@ -174,14 +189,20 @@ def finished(name: str, ok: bool, message: str = "", seconds: int = 0) -> None:
 		)
 	else:
 		subject = _("{0} could not be changed; everything is as it was").format(label)
+	tell(doc, subject)
+
+
+def tell(request, subject: str, text: str = "") -> None:
+	"""The bell of the person who asked."""
 	frappe.get_doc(
 		{
 			"doctype": "Notification Log",
 			"type": "Alert",
-			"for_user": doc.requested_by,
+			"for_user": request.requested_by,
 			"subject": subject,
+			"email_content": text,
 			"document_type": DOCTYPE,
-			"document_name": name,
+			"document_name": request.name,
 		}
 	).insert(ignore_permissions=True)
 
@@ -192,7 +213,11 @@ def finished(name: str, ok: bool, message: str = "", seconds: int = 0) -> None:
 
 def _module_at(path: str) -> str | None:
 	first = (path or "").strip("/").split("/")[0]
-	return next((key for key in modules_state.removed() if first in ADDRESSES.get(key, ())), None)
+	if modules_state.hosted():
+		off = [key for key, state in modules_state.states().items() if state != modules_state.ON]
+	else:
+		off = modules_state.removed()
+	return next((key for key in off if first in ADDRESSES.get(key, ())), None)
 
 
 class SwitchedOffPage(TemplatePage):
@@ -208,16 +233,24 @@ class SwitchedOffPage(TemplatePage):
 		return bool(self.off)
 
 	def render(self):
-		label = modules_state.MODULES[self.off].label
-		frappe.local.message_title = _("{0} is switched off").format(label)
-		frappe.local.message = _(
-			"This module is switched off. Its records are kept. A Sarathi Account Owner can add it back in My Modules."
-		)
-		frappe.local.response["context"] = {
+		context = {
 			"indicator_color": "orange",
 			"primary_action": "/desk",
 			"primary_label": _("Go to the desk"),
 		}
+		if modules_state.hosted():  # without the name: anybody may type an address
+			frappe.local.message_title = _("Not part of your subscription")
+			frappe.local.message = _(
+				"This app is not part of your subscription. Your Sarathi Account Owner can ask for it in My Apps."
+			)
+			context |= {"primary_action": "/desk/sarathi-apps", "primary_label": _("Back to my apps")}
+		else:
+			label = modules_state.MODULES[self.off].label
+			frappe.local.message_title = _("{0} is switched off").format(label)
+			frappe.local.message = _(
+				"This module is switched off. Its records are kept. A Sarathi Account Owner can add it back in My Modules."
+			)
+		frappe.local.response["context"] = context
 		self.set_standard_path("message")
 		return super().render()
 
@@ -226,24 +259,40 @@ class SwitchedOffPage(TemplatePage):
 # --------------
 
 
-def apply() -> None:
-	"""My Modules and Updates in the user menu, for the role only. Idempotent."""
-	nav = frappe.get_single("Navbar Settings")
-	before = len(nav.settings_dropdown)
-	for label, route in (("My Modules", "/desk/my-modules"), ("Updates", "/desk/sarathi-updates")):
-		if any(row.route == route for row in nav.settings_dropdown):
+OWNER_ONLY = f'frappe.user.has_role("{ROLE}")'
+MENU = (  # label, address, for whom
+	("My Modules", "/desk/my-modules", f"!frappe.boot.sarathi_hosted && {OWNER_ONLY}"),
+	("Updates", "/desk/sarathi-updates", f"!frappe.boot.sarathi_hosted && {OWNER_ONLY}"),
+	(
+		"My Apps",
+		"/desk/sarathi-apps",
+		"frappe.boot.sarathi_hosted",
+	),  # in place of both, for everybody (P9-07)
+)
+
+
+def apply() -> bool:
+	"""Our entries in the user menu. Idempotent; says whether it changed anything."""
+	nav, changed = frappe.get_single("Navbar Settings"), False
+	for label, route, condition in MENU:
+		row = next((row for row in nav.settings_dropdown if row.route == route), None)
+		if row is None:
+			nav.append(
+				"settings_dropdown",
+				{
+					"item_label": label,
+					"item_type": "Route",
+					"route": route,
+					"condition": condition,
+					"is_standard": 0,
+				},
+			)
+		elif row.condition == OWNER_ONLY != condition:  # as it was before P9-07
+			row.condition = condition
+		else:
 			continue
-		nav.append(
-			"settings_dropdown",
-			{
-				"item_label": label,
-				"item_type": "Route",
-				"route": route,
-				"condition": f'frappe.user.has_role("{ROLE}")',
-				"is_standard": 0,
-			},
-		)
-	if len(nav.settings_dropdown) == before:
-		return
-	nav.flags.ignore_permissions = True
-	nav.save()
+		changed = True
+	if changed:
+		nav.flags.ignore_permissions = True
+		nav.save()
+	return changed

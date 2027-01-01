@@ -15,6 +15,7 @@ from contextlib import contextmanager
 
 import frappe
 from frappe import _
+from frappe.model.rename_doc import rename_doc
 from frappe.utils import add_to_date, cint, get_datetime, now_datetime, validate_email_address
 
 from sarathi_erp_adapter import modules_state, plans
@@ -56,12 +57,12 @@ def _operator_only() -> None:
 	if not frappe.db.exists("Has Role", {"parenttype": "User", "parent": frappe.session.user, "role": ROLE}):
 		frappe.throw(_("Only a Sarathi Operator may manage clients."), frappe.PermissionError)
 	if not two_step_is_on():
-		frappe.throw(
-			_(
-				"Two-step login is not on yet. It switches itself on when this site has an email account for sending."
-			),
-			frappe.PermissionError,
+		missing = (
+			_("It switches itself on when the email address of the user Administrator is a real person's.")
+			if mail_is_ready()
+			else _("It switches itself on when this site has an email account for sending.")
 		)
+		frappe.throw(_("Two-step login is not on yet.") + " " + missing, frappe.PermissionError)
 
 
 @contextmanager
@@ -128,7 +129,10 @@ def overview() -> dict:
 	for c in clients:
 		c.apps = _split(c.apps)
 		c.open = still_open.get(c.name)
+	from sarathi_erp_adapter import clients_mail
+
 	return {
+		"warnings": clients_mail.warnings(),
 		"clients": clients,
 		"requests": frappe.get_all(ACTION, {"status": REQUESTED}, fields, order_by="creation"),
 		"history": frappe.get_all(
@@ -350,6 +354,8 @@ def due() -> dict | None:
 			"owner_email": c.owner_email,
 		}
 		out |= {"customer": c.customer, "plan": c.plan, "addons": _split(c.apps), "company": company}
+	if out["action"] == "welcome":
+		out["owner_email"] = frappe.db.get_value(CLIENT, out["client"], "owner_email") or ""
 	return out
 
 
@@ -376,12 +382,17 @@ def finished(name: str, ok: bool, message: str = "", seconds: int = 0) -> None:
 		frappe.db.set_value(CLIENT, row.client, "status", AFTER[row.action] if ok else FAILED)
 
 
-def collect(site: str, requests: list, facts: dict) -> dict:
+def collect(site: str, requests: list, facts: dict, before: list | None = None) -> dict:
 	"""What one client's site asks for, and what the server knows of it. `requests`: [{name, app, asked_by}], every one that is open there.
 	`facts`: status, apps, last_backup, disk_used (bytes), and customer and plan for a client that was not made from this screen.
+	`before`: other names that the client has or had; its record follows it to a new address.
 	Returns the requests that were declined here, so that the client's site can say so."""
 	_admin_site_only()
 	_lock()
+	if not frappe.db.exists(CLIENT, site):
+		if old := next((n for n in before or [] if frappe.db.exists(CLIENT, n)), None):
+			with _writing():
+				rename_doc(CLIENT, old, site, force=True, ignore_permissions=True, show_alert=False)
 	if not frappe.db.exists(CLIENT, site):
 		if not facts.get("customer") or not ADDRESS.fullmatch(site):
 			frappe.throw(_("There is no such client."))
@@ -465,12 +476,17 @@ def mail_is_ready() -> bool:
 	)
 
 
+def administrator_gets_mail() -> bool:
+	"""The first code goes to this address. A new site has Frappe's made-up one, and then nobody could sign in to add the team."""
+	return frappe.db.get_value("User", "Administrator", "email") not in (None, "", "admin@example.com")
+
+
 def apply(doc=None, method=None) -> None:
-	"""On every migrate, and when an email account is saved. Once on, it stays on."""
+	"""On every migrate, and when an email account or the user Administrator is saved. Once on, it stays on."""
 	if not is_admin_site():
 		return
 	was_on = two_step_is_on()
-	if not was_on and not mail_is_ready():
+	if not was_on and not (mail_is_ready() and administrator_gets_mail()):
 		return
 	for field, value in MUST_BE.items():
 		if frappe.db.get_single_value("System Settings", field, cache=False) != value:
@@ -486,7 +502,10 @@ def apply(doc=None, method=None) -> None:
 def _end_all_sessions() -> None:
 	from frappe.sessions import delete_session
 
-	for sid_hash in frappe.get_all("Sessions", {"user": ("!=", "Guest")}, pluck="sid"):
+	sessions = frappe.qb.DocType("Sessions")  # a table without a DocType: frappe.get_all does not know it
+	for sid_hash in (
+		frappe.qb.from_(sessions).select(sessions.sid).where(sessions.user != "Guest").run(pluck=True)
+	):
 		delete_session(sid_hash=sid_hash, reason="Two-step login was switched on")
 
 
